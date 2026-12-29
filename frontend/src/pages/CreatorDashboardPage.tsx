@@ -144,7 +144,12 @@ export function CreatorDashboardPage() {
   return (
     <div className="space-y-7">
       <div>
-        <h1 className="font-serif text-3xl text-charcoal">Creator Studio</h1>
+        <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-olive">
+          Creator Studio
+        </span>
+        <h1 className="mt-1 font-serif text-4xl font-medium text-ink">
+          Your practice, thoughtfully shared.
+        </h1>
         <p className="mt-1 text-sm text-stone-500">
           Host, publish, and track your live wellness sessions.
         </p>

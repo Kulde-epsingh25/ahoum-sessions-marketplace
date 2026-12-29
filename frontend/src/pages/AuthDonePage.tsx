@@ -4,7 +4,8 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
-import { CheckCircle2, Eye, EyeOff, Lock, Sparkles } from "lucide-react";
+import { CheckCircle2, Eye, EyeOff, Lock } from "lucide-react";
+import { BrandLogo } from "../components/BrandLogo";
 import { apiFetch, ApiError, refreshAccessToken } from "../api/client";
 import type { UserProfile } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
@@ -169,10 +170,7 @@ export function AuthDonePage() {
         </svg>
 
         <div className="relative">
-          <div className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-[11px] font-medium tracking-wider uppercase">
-            <Sparkles className="h-3.5 w-3.5" />
-            Ahoum Sessions
-          </div>
+          <BrandLogo variant="light" />
           <h2 className="mt-6 font-serif text-3xl leading-tight">
             A calm space for live mindfulness and guided practice.
           </h2>

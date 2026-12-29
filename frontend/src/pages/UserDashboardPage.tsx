@@ -105,10 +105,30 @@ export function UserDashboardPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-serif text-3xl text-charcoal">Your Sanctuary</h1>
+        <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-olive">
+          Personal Sanctuary
+        </span>
+        <h1 className="mt-1 font-serif text-4xl font-medium text-ink">Your mindful space.</h1>
         <p className="mt-1 text-sm text-stone-500">
-          Manage your upcoming sessions, meeting links, calendar invites, and profile.
+          Your upcoming bookings, meeting links, calendar invites, and profile.
         </p>
+      </div>
+
+      {/* Stat Strip matching brand reference */}
+      <div className="grid grid-cols-3 gap-4">
+        {[
+          { label: "Active", value: tab === "active" ? bookings?.length ?? "—" : "—" },
+          { label: "Past", value: tab === "past" ? bookings?.length ?? "—" : "—" },
+          { label: "Role", value: user.role === "creator" ? "Creator" : "Member" },
+        ].map((stat) => (
+          <div
+            key={stat.label}
+            className="rounded-2xl border border-linen bg-white px-5 py-4 shadow-soft"
+          >
+            <div className="font-serif text-2xl font-semibold text-forest">{stat.value}</div>
+            <div className="text-xs text-stone-500">{stat.label}</div>
+          </div>
+        ))}
       </div>
 
       <div className="grid grid-cols-1 gap-7 lg:grid-cols-12">
@@ -145,7 +165,10 @@ export function UserDashboardPage() {
             </div>
           ) : !bookings?.length ? (
             <div className="rounded-2xl border border-sand-200 bg-white p-10 text-center shadow-soft">
-              <p className="text-sm text-stone-500">No {tab} bookings yet.</p>
+              <p className="font-serif text-xl italic text-ink">
+                Your next moment of stillness is waiting.
+              </p>
+              <p className="mt-1 text-xs text-stone-500">No {tab} bookings yet.</p>
               <Link to="/" className="mt-3 inline-block">
                 <Button variant="outline" size="sm">
                   Explore sessions
