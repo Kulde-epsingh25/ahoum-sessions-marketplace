@@ -1,36 +1,51 @@
 import { useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Calendar, Clock, ExternalLink, Lock, Users } from "lucide-react";
+import { toast } from "sonner";
+import { Calendar, CheckCircle2, Clock, ExternalLink, Globe, Lock, ShieldCheck, Users } from "lucide-react";
 import { apiFetch, ApiError } from "../api/client";
 import { formatLocalDateTime, formatPrice, type BookingItem, type SessionItem } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
+import { SessionCover } from "../components/SessionCover";
 import { StatusBadge } from "../components/StatusBadge";
+import { Button } from "../components/ui/button";
+import { Skeleton } from "../components/ui/skeleton";
+import { formatDuration, getInitials } from "../lib/utils";
 
 export function SessionDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const qc = useQueryClient();
 
-  // One UUID per booking attempt for safe double-click/network retries (P2)
   const attemptKeyRef = useRef<string>(crypto.randomUUID());
   const [busy, setBusy] = useState(false);
-  const [feedback, setFeedback] = useState<{ kind: "ok" | "err"; msg: string } | null>(null);
 
   const { data: session, isLoading, isError } = useQuery({
-    queryKey: ["session", id],
+    queryKey: ["session", id, user?.id ?? "anon"],
     queryFn: ({ signal }) => apiFetch<SessionItem>(`/api/sessions/${id}`, { signal }),
-    enabled: Boolean(id),
+    enabled: Boolean(id) && !authLoading,
   });
 
-  if (isLoading) {
-    return <div className="h-64 animate-pulse rounded-2xl bg-white" />;
+  if (authLoading || isLoading) {
+    return (
+      <div className="space-y-6">
+        <Skeleton className="h-64 w-full rounded-2xl" />
+        <div className="grid gap-6 lg:grid-cols-12">
+          <Skeleton className="h-52 lg:col-span-8" />
+          <Skeleton className="h-64 lg:col-span-4" />
+        </div>
+      </div>
+    );
   }
+
   if (isError || !session) {
     return (
-      <div className="rounded-xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-800">
-        Session not found. <Link to="/" className="underline">Back to catalog</Link>
+      <div className="rounded-2xl border border-rose-200 bg-rose-50 p-8 text-center text-sm text-rose-800">
+        Session not found.{" "}
+        <Link to="/" className="font-semibold underline">
+          Return to Explore
+        </Link>
       </div>
     );
   }
@@ -47,7 +62,6 @@ export function SessionDetailPage() {
       return;
     }
     setBusy(true);
-    setFeedback(null);
     try {
       const booking = await apiFetch<BookingItem>(`/api/sessions/${session.id}/bookings`, {
         method: "POST",
@@ -56,127 +70,165 @@ export function SessionDetailPage() {
       attemptKeyRef.current = crypto.randomUUID();
       qc.invalidateQueries({ queryKey: ["session", id] });
       qc.invalidateQueries({ queryKey: ["bookings"] });
-      setFeedback({
-        kind: "ok",
-        msg:
-          booking.status === "confirmed"
-            ? "Seat confirmed! Your meeting link is now unlocked below and in your dashboard."
-            : "Seat held for 10 minutes awaiting payment. Complete checkout in your Bookings dashboard.",
-      });
+      toast.success(
+        booking.status === "confirmed"
+          ? "Seat confirmed! Your private meeting link is now unlocked."
+          : "Seat held for 10 minutes awaiting payment."
+      );
     } catch (err) {
-      const msg = err instanceof ApiError ? err.message : "Booking failed.";
-      setFeedback({ kind: "err", msg });
+      toast.error(err instanceof ApiError ? err.message : "Could not complete booking.");
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <Link to="/" className="text-xs font-medium text-stone-500 hover:text-stone-800">
-        ← Back to catalog
-      </Link>
+    <div className="space-y-6">
+      {/* Breadcrumb */}
+      <nav className="flex items-center gap-2 text-xs text-stone-500">
+        <Link to="/" className="hover:text-sage-700">
+          Explore
+        </Link>
+        <span>/</span>
+        <span className="truncate text-charcoal">{session.title}</span>
+      </nav>
 
-      <div className="rounded-2xl border border-sand-200 bg-white p-6 sm:p-8 shadow-sm">
-        <div className="flex flex-wrap items-start justify-between gap-3">
+      {/* Editorial Cover */}
+      <SessionCover session={session} className="h-56 w-full rounded-[1.5rem] border border-sand-200 shadow-soft sm:h-72" />
+
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+        {/* Main Editorial Content */}
+        <div className="space-y-6 lg:col-span-8">
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2.5">
               <StatusBadge status={session.status} />
-              <span className="text-xs text-stone-500">with {session.creator_name || "Ahoum Guide"}</span>
+              <span className="inline-flex items-center gap-1 text-xs text-stone-500">
+                <Clock className="h-3.5 w-3.5" />
+                {formatDuration(session.starts_at, session.ends_at)}
+              </span>
             </div>
-            <h1 className="mt-2 text-2xl font-semibold text-stone-900">{session.title}</h1>
+            <h1 className="mt-3 font-serif text-3xl text-charcoal sm:text-4xl">
+              {session.title}
+            </h1>
           </div>
-          <div className="text-right">
-            <div className="text-2xl font-bold text-sage-800">{formatPrice(session.price_paise)}</div>
-            <div className="text-[11px] text-stone-500">
-              Free cancel up to {session.cancel_cutoff_hours}h before
-            </div>
-          </div>
-        </div>
 
-        <p className="mt-4 text-sm leading-relaxed text-stone-700">{session.description}</p>
-
-        <div className="mt-6 grid grid-cols-1 gap-3 rounded-xl bg-sand-50 p-4 text-xs sm:grid-cols-3">
-          <div className="flex items-center gap-2 text-stone-700">
-            <Calendar className="h-4 w-4 text-sage-700" />
-            <span>{formatLocalDateTime(session.starts_at)}</span>
-          </div>
-          <div className="flex items-center gap-2 text-stone-700">
-            <Clock className="h-4 w-4 text-sage-700" />
-            <span>Host TZ: {session.creator_tz}</span>
-          </div>
-          <div className="flex items-center gap-2 text-stone-700">
-            <Users className="h-4 w-4 text-sage-700" />
-            <span>
-              {session.seats_available} / {session.capacity} seats available
+          {/* Host Card */}
+          <div className="flex items-center gap-3.5 rounded-2xl border border-sand-200 bg-white p-4 shadow-soft">
+            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-sage-100 text-sm font-semibold text-sage-800">
+              {getInitials(session.creator_name)}
             </span>
+            <div>
+              <div className="text-xs uppercase tracking-wider text-stone-500">Guided by</div>
+              <div className="text-sm font-semibold text-charcoal">
+                {session.creator_name || "Ahoum Guide"}
+              </div>
+            </div>
           </div>
-        </div>
 
-        {session.meeting_link ? (
-          <div className="mt-5 flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-900">
-            <span className="font-medium">Private meeting link unlocked</span>
-            <a
-              href={session.meeting_link}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1 font-semibold underline"
-            >
-              Join session <ExternalLink className="h-3.5 w-3.5" />
-            </a>
+          <div className="rounded-2xl border border-sand-200 bg-white p-6 shadow-soft">
+            <h2 className="font-serif text-xl text-charcoal">About this session</h2>
+            <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-stone-700">
+              {session.description || "A mindful live gathering held in a calm, welcoming space."}
+            </p>
           </div>
-        ) : (
-          <div className="mt-5 flex items-center gap-2 rounded-xl border border-sand-200 bg-sand-50 px-4 py-3 text-xs text-stone-500">
-            <Lock className="h-3.5 w-3.5" />
-            Meeting link is private and revealed only to confirmed attendees and the host.
-          </div>
-        )}
 
-        {feedback && (
-          <div
-            className={`mt-5 rounded-xl border px-4 py-3 text-sm ${
-              feedback.kind === "ok"
-                ? "border-emerald-200 bg-emerald-50 text-emerald-900"
-                : "border-rose-200 bg-rose-50 text-rose-800"
-            }`}
-          >
-            {feedback.msg}
-          </div>
-        )}
-
-        <div className="mt-6 flex flex-wrap items-center gap-3">
-          {isOwnSession ? (
-            <Link
-              to="/creator"
-              className="rounded-lg bg-stone-800 px-5 py-2.5 text-sm font-semibold text-white"
-            >
-              Manage in Creator Studio
-            </Link>
-          ) : alreadyBooked ? (
-            <Link
-              to="/dashboard"
-              className="rounded-lg bg-sage-700 px-5 py-2.5 text-sm font-semibold text-white"
-            >
-              View Booking ({session.user_booking_status})
-            </Link>
+          {/* Private Meeting Link Block */}
+          {session.meeting_link ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/80 p-5">
+              <div className="flex items-center gap-3">
+                <CheckCircle2 className="h-5 w-5 text-emerald-700" />
+                <div>
+                  <div className="text-sm font-semibold text-emerald-900">
+                    Private meeting link unlocked
+                  </div>
+                  <div className="text-xs text-emerald-800/80">
+                    Only visible to confirmed guests and the session host.
+                  </div>
+                </div>
+              </div>
+              <a
+                href={session.meeting_link}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-full bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800"
+              >
+                Join session <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+            </div>
           ) : (
-            <button
-              disabled={busy || isPast || isFull || isCancelled}
-              onClick={handleBook}
-              className="rounded-lg bg-sage-700 px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-sage-800 disabled:opacity-50"
-            >
-              {isCancelled
-                ? "Cancelled"
-                : isPast
-                  ? "Session Started"
-                  : isFull
-                    ? "Session Full"
-                    : busy
-                      ? "Reserving…"
-                      : "Book Now"}
-            </button>
+            <div className="flex items-center gap-3 rounded-2xl border border-sand-200 bg-sand-100/70 p-4 text-xs text-stone-600">
+              <Lock className="h-4 w-4 shrink-0 text-stone-500" />
+              Meeting link is kept private until your booking is confirmed.
+            </div>
           )}
         </div>
+
+        {/* Sticky Booking Panel */}
+        <aside className="lg:col-span-4">
+          <div className="sticky top-24 space-y-5 rounded-2xl border border-sand-200 bg-white p-6 shadow-lift">
+            <div className="flex items-baseline justify-between">
+              <div className="font-serif text-3xl text-sage-800">
+                {formatPrice(session.price_paise)}
+              </div>
+              <span className="text-xs font-medium text-stone-500">per seat</span>
+            </div>
+
+            <div className="space-y-3 border-y border-sand-100 py-4 text-xs text-stone-700">
+              <div className="flex items-start gap-2.5">
+                <Calendar className="mt-0.5 h-4 w-4 shrink-0 text-sage-600" />
+                <div>
+                  <div className="font-medium">{formatLocalDateTime(session.starts_at)}</div>
+                  <div className="text-stone-500">Your local time</div>
+                </div>
+              </div>
+              <div className="flex items-center gap-2.5">
+                <Globe className="h-4 w-4 shrink-0 text-sage-600" />
+                <span>Host time zone: {session.creator_tz}</span>
+              </div>
+              <div className="flex items-center gap-2.5">
+                <Users className="h-4 w-4 shrink-0 text-sage-600" />
+                <span>
+                  <strong>{session.seats_available}</strong> of {session.capacity} seats available
+                </span>
+              </div>
+              <div className="flex items-center gap-2.5">
+                <ShieldCheck className="h-4 w-4 shrink-0 text-sage-600" />
+                <span>Free cancel up to {session.cancel_cutoff_hours}h before start</span>
+              </div>
+            </div>
+
+            {isOwnSession ? (
+              <Link to="/creator" className="block">
+                <Button variant="secondary" className="w-full">
+                  Manage in Creator Studio
+                </Button>
+              </Link>
+            ) : alreadyBooked ? (
+              <Link to="/dashboard" className="block">
+                <Button className="w-full">
+                  View Booking ({session.user_booking_status})
+                </Button>
+              </Link>
+            ) : (
+              <Button
+                className="w-full"
+                size="lg"
+                disabled={busy || isPast || isFull || isCancelled}
+                onClick={handleBook}
+              >
+                {isCancelled
+                  ? "Session Cancelled"
+                  : isPast
+                    ? "Session Has Started"
+                    : isFull
+                      ? "Session Full"
+                      : busy
+                        ? "Reserving your seat…"
+                        : "Book Now"}
+              </Button>
+            )}
+          </div>
+        </aside>
       </div>
     </div>
   );
