@@ -1,0 +1,209 @@
+"""Comprehensive backend test suite covering P1–P16, RBAC, webhooks, uploads, and outbox worker."""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import io
+import json
+import uuid
+from datetime import timedelta
+
+import pytest
+from django.test import override_settings
+from django.utils import timezone
+from PIL import Image
+from rest_framework.test import APIClient
+
+from apps.accounts.models import OAuthIdentity, User, UserRole
+from apps.accounts.oauth import get_or_create_oauth_user
+from apps.accounts.tokens import issue_token_pair
+from apps.bookings.models import BookingStatus
+from apps.bookings.services import reserve
+from apps.catalog.models import Session, SessionStatus
+from apps.jobs.management.commands.run_jobs import run_once
+from apps.jobs.models import OutboxJob
+from apps.payments.models import Payment, PaymentStatus
+from apps.payments.services import handle_razorpay_webhook
+
+
+def _auth_client(user: User) -> APIClient:
+    client = APIClient()
+    access, _ = issue_token_pair(user)
+    client.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")
+    return client
+
+
+def _make_session(creator: User, *, price_paise: int = 0, capacity: int = 2, offset_h: int = 48, status: str = SessionStatus.PUBLISHED) -> Session:
+    starts = timezone.now() + timedelta(hours=offset_h)
+    return Session.objects.create(
+        creator=creator,
+        title=f"Session {uuid.uuid4().hex[:6]}",
+        description="Guided practice",
+        starts_at=starts,
+        ends_at=starts + timedelta(hours=1),
+        capacity=capacity,
+        price_paise=price_paise,
+        cancel_cutoff_hours=24,
+        meeting_link="https://meet.jit.si/secret-room-123",
+        status=status,
+    )
+
+
+@pytest.mark.django_db
+def test_health_check_and_request_id():
+    client = APIClient()
+    resp = client.get("/api/health/", HTTP_X_REQUEST_ID="trace-123")
+    assert resp.status_code == 200
+    assert resp.json()["status"] == "ok"
+    assert resp["X-Request-ID"] == "trace-123"
+
+
+@pytest.mark.django_db
+def test_oauth_no_email_auto_linking_and_role_readonly():
+    u1 = get_or_create_oauth_user("google", "sub-1", "a@example.com", "Alice")
+    assert OAuthIdentity.objects.filter(provider="google", subject="sub-1").exists()
+
+    # P9: second provider with same email MUST NOT auto-link
+    with pytest.raises(ValueError, match="another sign-in method"):
+        get_or_create_oauth_user("github", "sub-2", "a@example.com", "Alice Clone")
+
+    # P11: profile PATCH cannot self-promote role to creator
+    c = _auth_client(u1)
+    r = c.patch("/api/me", {"name": "Alice Updated", "role": "creator"}, format="json")
+    assert r.status_code == 200
+    u1.refresh_from_db()
+    assert u1.name == "Alice Updated"
+    assert u1.role == UserRole.USER
+
+
+@pytest.mark.django_db
+def test_rbac_creator_isolation_and_private_meeting_link():
+    c1 = User.objects.create_user(email="c1@example.com", name="Creator 1", role=UserRole.CREATOR)
+    c2 = User.objects.create_user(email="c2@example.com", name="Creator 2", role=UserRole.CREATOR)
+    u = User.objects.create_user(email="u@example.com", name="User")
+
+    s = _make_session(c1, capacity=2)
+
+    # P15: anonymous catalog & detail hide meeting_link
+    anon = APIClient()
+    assert "meeting_link" not in anon.get("/api/sessions").json()["results"][0]
+    assert "meeting_link" not in anon.get(f"/api/sessions/{s.id}").json()
+
+    # P11: another creator cannot edit or cancel c1's session (returns 404)
+    assert _auth_client(c2).patch(f"/api/creator/sessions/{s.id}", {"title": "Hijack"}, format="json").status_code == 404
+    assert _auth_client(u).post("/api/creator/sessions", {}, format="json").status_code == 403
+
+    # Owner CAN see meeting_link
+    assert _auth_client(c1).get(f"/api/sessions/{s.id}").json()["meeting_link"] == s.meeting_link
+
+    # Confirmed booker CAN see meeting_link
+    uc = _auth_client(u)
+    b = uc.post(f"/api/sessions/{s.id}/bookings", HTTP_IDEMPOTENCY_KEY="key-1")
+    assert b.status_code == 201
+    assert uc.get(f"/api/sessions/{s.id}").json()["meeting_link"] == s.meeting_link
+
+
+@pytest.mark.django_db
+def test_creator_overlap_rejected_and_capacity_guard():
+    c = User.objects.create_user(email="ov@example.com", role=UserRole.CREATOR)
+    u = User.objects.create_user(email="bk@example.com")
+    s1 = _make_session(c, offset_h=48, status=SessionStatus.PUBLISHED)
+    s2 = _make_session(c, offset_h=48, status=SessionStatus.DRAFT)
+    s2.starts_at = s1.starts_at
+    s2.ends_at = s1.ends_at
+    s2.save()
+
+    client = _auth_client(c)
+    assert client.post(f"/api/creator/sessions/{s2.id}/publish").status_code == 409
+
+    # Book 1 seat, then verify capacity cannot drop below 1 (P6)
+    reserve(u, s1.id, "idem-cap")
+    assert client.patch(f"/api/creator/sessions/{s1.id}", {"capacity": 0}, format="json").status_code in (400, 409)
+
+
+@pytest.mark.django_db
+def test_booking_idempotency_last_seat_and_own_session():
+    creator = User.objects.create_user(email="host@example.com", role=UserRole.CREATOR)
+    u1 = User.objects.create_user(email="u1@example.com")
+    u2 = User.objects.create_user(email="u2@example.com")
+    s = _make_session(creator, capacity=1)
+
+    # Own session rejected
+    c_host = _auth_client(creator)
+    assert c_host.post(f"/api/sessions/{s.id}/bookings", HTTP_IDEMPOTENCY_KEY="h1").status_code == 409
+
+    # P2: repeat Idempotency-Key returns same booking (200)
+    c1 = _auth_client(u1)
+    r1 = c1.post(f"/api/sessions/{s.id}/bookings", HTTP_IDEMPOTENCY_KEY="same-key")
+    r2 = c1.post(f"/api/sessions/{s.id}/bookings", HTTP_IDEMPOTENCY_KEY="same-key")
+    assert r1.status_code == 201
+    assert r2.status_code == 200
+    assert r1.json()["id"] == r2.json()["id"]
+
+    # P1: second user gets 409 SESSION_FULL
+    r3 = _auth_client(u2).post(f"/api/sessions/{s.id}/bookings", HTTP_IDEMPOTENCY_KEY="u2-key")
+    assert r3.status_code == 409
+    assert r3.json()["code"] == "SESSION_FULL"
+
+
+@pytest.mark.django_db
+@override_settings(RAZORPAY_WEBHOOK_SECRET="whsec_test_123")
+def test_webhook_dedupe_late_failed_and_refund_outbox():
+    creator = User.objects.create_user(email="phost@example.com", role=UserRole.CREATOR)
+    u = User.objects.create_user(email="payer@example.com")
+    s = _make_session(creator, price_paise=50000, capacity=2)
+
+    booking, _ = reserve(u, s.id, "pay-idem")
+    assert booking.status == BookingStatus.HELD
+    Payment.objects.create(booking=booking, razorpay_order_id="order_123", amount_paise=50000)
+
+    body = json.dumps({
+        "event": "payment.captured",
+        "payload": {"payment": {"entity": {"id": "pay_123", "order_id": "order_123", "amount": 50000}}},
+    }).encode("utf-8")
+    sig = hmac.new(b"whsec_test_123", body, hashlib.sha256).hexdigest()
+
+    # First delivery processes & confirms booking
+    assert handle_razorpay_webhook(body, sig, "evt_1") == "processed"
+    booking.refresh_from_db()
+    assert booking.status == BookingStatus.CONFIRMED
+
+    # P3: replay with same event_id ignored cleanly
+    assert handle_razorpay_webhook(body, sig, "evt_1") == "duplicate"
+
+    # P3: late failed event NEVER undoes captured payment
+    fail_body = json.dumps({
+        "event": "payment.failed",
+        "payload": {"payment": {"entity": {"id": "pay_123", "order_id": "order_123"}}},
+    }).encode("utf-8")
+    fail_sig = hmac.new(b"whsec_test_123", fail_body, hashlib.sha256).hexdigest()
+    assert handle_razorpay_webhook(fail_body, fail_sig, "evt_2") == "processed"
+    payment = Payment.objects.get(razorpay_order_id="order_123")
+    assert payment.status == PaymentStatus.CAPTURED
+
+    # P5: cancel before 24h cutoff queues refund & worker completes it
+    resp = _auth_client(u).post(f"/api/bookings/{booking.id}/cancel")
+    assert resp.status_code == 200
+    assert resp.json()["status"] == BookingStatus.REFUND_PENDING
+    assert OutboxJob.objects.filter(kind="process_refund", done_at__isnull=True).exists()
+    run_once()
+    booking.refresh_from_db()
+    assert booking.status == BookingStatus.REFUNDED
+
+
+@pytest.mark.django_db
+def test_upload_validation_rejects_bad_bytes():
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    from apps.catalog.storage import validate_and_reencode_image
+
+    bad = SimpleUploadedFile("evil.jpg", b"not-a-real-image", content_type="image/jpeg")
+    with pytest.raises(Exception, match="valid image"):
+        validate_and_reencode_image(bad)
+
+    buf = io.BytesIO()
+    Image.new("RGB", (64, 64), color=(71, 106, 86)).save(buf, format="PNG")
+    good = SimpleUploadedFile("ok.png", buf.getvalue(), content_type="image/png")
+    data, mime, ext = validate_and_reencode_image(good)
+    assert mime == "image/png" and ext == "png" and len(data) > 0

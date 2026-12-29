@@ -1,0 +1,1 @@
+"""Core Django config package."""

@@ -1,0 +1,79 @@
+export interface UserProfile {
+  id: string;
+  email: string;
+  name: string;
+  avatar_url: string;
+  role: "user" | "creator";
+  created_at: string;
+}
+
+export interface SessionItem {
+  id: string;
+  creator_id?: string;
+  creator_name?: string;
+  title: string;
+  description: string;
+  starts_at: string;
+  ends_at: string;
+  creator_tz: string;
+  capacity: number;
+  seats_taken: number;
+  seats_available: number;
+  price_paise: number;
+  cancel_cutoff_hours: number;
+  image_url: string;
+  status: "draft" | "published" | "cancelled";
+  meeting_link?: string;
+  user_booking_id?: string | null;
+  user_booking_status?: string | null;
+}
+
+export interface Paginated<T> {
+  count: number;
+  next: string | null;
+  previous: string | null;
+  results: T[];
+}
+
+export interface BookingItem {
+  id: string;
+  session_id: string;
+  session_title: string;
+  session_starts_at: string;
+  session_ends_at: string;
+  session_creator_tz: string;
+  session_image_url: string;
+  status: "held" | "confirmed" | "expired" | "refund_pending" | "refunded" | "cancelled";
+  hold_expires_at: string | null;
+  price_paise: number;
+  cutoff_hours: number;
+  starts_at_booked: string;
+  schedule_changed: boolean;
+  meeting_link: string | null;
+  razorpay_order_id: string | null;
+  razorpay_key_id?: string | null;
+  created_at: string;
+}
+
+export interface CreatorBookingRow {
+  id: string;
+  user_name: string;
+  user_email: string;
+  status: string;
+  price_paise: number;
+  schedule_changed: boolean;
+  created_at: string;
+}
+
+export function formatPrice(paise: number): string {
+  if (paise <= 0) return "Free";
+  return `₹${(paise / 100).toFixed(0)}`;
+}
+
+export function formatLocalDateTime(isoUtc: string): string {
+  return new Intl.DateTimeFormat(undefined, {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZoneName: "short",
+  }).format(new Date(isoUtc));
+}

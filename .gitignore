@@ -28,6 +28,9 @@ postgres_data/
 minio_data/
 redis_data/
 
+# Local internal reference materials (not pushed to GitHub)
+source/
+
 # IDE / OS
 .vscode/
 .idea/

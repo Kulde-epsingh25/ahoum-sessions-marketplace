@@ -1,0 +1,78 @@
+"""Catalog serializers (P15: meeting_link is NEVER included in public serializers)."""
+
+from rest_framework import serializers
+
+from .models import Session
+from .storage import public_image_url
+
+
+class PublicSessionSerializer(serializers.ModelSerializer):
+    """Public catalog/detail serializer — intentionally omits meeting_link (P15)."""
+
+    creator_name = serializers.CharField(source="creator.name", read_only=True)
+    seats_available = serializers.IntegerField(read_only=True)
+    image_url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Session
+        fields = [
+            "id",
+            "creator_id",
+            "creator_name",
+            "title",
+            "description",
+            "starts_at",
+            "ends_at",
+            "creator_tz",
+            "capacity",
+            "seats_taken",
+            "seats_available",
+            "price_paise",
+            "cancel_cutoff_hours",
+            "image_url",
+            "status",
+        ]
+        read_only_fields = fields
+
+    def get_image_url(self, obj: Session) -> str:
+        return public_image_url(obj.image_key)
+
+
+class CreatorSessionSerializer(serializers.ModelSerializer):
+    """Creator-facing serializer with explicit writable fields and private meeting_link."""
+
+    seats_available = serializers.IntegerField(read_only=True)
+    image_url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Session
+        fields = [
+            "id",
+            "title",
+            "description",
+            "starts_at",
+            "ends_at",
+            "creator_tz",
+            "capacity",
+            "seats_taken",
+            "seats_available",
+            "price_paise",
+            "cancel_cutoff_hours",
+            "meeting_link",
+            "image_key",
+            "image_url",
+            "status",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = ["id", "seats_taken", "seats_available", "image_key", "image_url", "status", "created_at", "updated_at"]
+
+    def get_image_url(self, obj: Session) -> str:
+        return public_image_url(obj.image_key)
+
+    def validate(self, attrs):
+        starts_at = attrs.get("starts_at", getattr(self.instance, "starts_at", None))
+        ends_at = attrs.get("ends_at", getattr(self.instance, "ends_at", None))
+        if starts_at and ends_at and ends_at <= starts_at:
+            raise serializers.ValidationError("ends_at must be after starts_at.")
+        return attrs
