@@ -1,7 +1,7 @@
-import { useState } from "react";
-import { CreditCard, ShieldCheck, Smartphone, Landmark, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { CreditCard, Landmark, ShieldCheck, Smartphone, X } from "lucide-react";
 import { toast } from "sonner";
-import { apiFetch, ApiError } from "../api/client";
+import { apiFetch, ApiError, getAccessToken } from "../api/client";
 import { formatPrice, type BookingItem } from "../api/types";
 import { Button } from "./ui/button";
 import { cn } from "../lib/utils";
@@ -21,15 +21,62 @@ const METHODS = [
 export function PaymentModal({ booking, onClose, onSuccess }: PaymentModalProps) {
   const [method, setMethod] = useState<string>("upi");
   const [busy, setBusy] = useState(false);
+  const completedRef = useRef(false);
+  const releasedRef = useRef(false);
 
   const isRealRazorpay = Boolean(booking.razorpay_key_id);
+
+  // Best-effort seat release (keepalive works even on tab close / page navigation)
+  const releaseHoldKeepalive = useCallback(() => {
+    if (completedRef.current || releasedRef.current) return;
+    releasedRef.current = true;
+    const token = getAccessToken();
+    fetch(`/api/bookings/${booking.id}/cancel`, {
+      method: "POST",
+      credentials: "include",
+      keepalive: true,
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    }).catch(() => {});
+  }, [booking.id]);
+
+  const handleReleaseAndClose = useCallback(async () => {
+    if (completedRef.current || releasedRef.current) {
+      onClose();
+      return;
+    }
+    releasedRef.current = true;
+    try {
+      await apiFetch(`/api/bookings/${booking.id}/cancel`, { method: "POST" });
+      toast.info("Seat hold released so others can book.");
+    } catch {
+      // Ignore if already expired/cancelled
+    }
+    onClose();
+  }, [booking.id, onClose]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") handleReleaseAndClose();
+    };
+    const onPageHide = () => releaseHoldKeepalive();
+    const onPopState = () => releaseHoldKeepalive();
+
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("pagehide", onPageHide);
+    window.addEventListener("popstate", onPopState);
+
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("pagehide", onPageHide);
+      window.removeEventListener("popstate", onPopState);
+    };
+  }, [handleReleaseAndClose, releaseHoldKeepalive]);
 
   const completePayment = async () => {
     setBusy(true);
     try {
       const orderId = booking.razorpay_order_id || `order_dev_${booking.id.slice(0, 12)}`;
       if (isRealRazorpay && typeof window !== "undefined") {
-        // Load official Razorpay checkout script dynamically
         await new Promise<void>((resolve, reject) => {
           if ((window as unknown as Record<string, unknown>).Razorpay) {
             resolve();
@@ -42,7 +89,9 @@ export function PaymentModal({ booking, onClose, onSuccess }: PaymentModalProps)
           document.body.appendChild(s);
         });
 
-        const RazorpayCtor = (window as unknown as { Razorpay: new (opts: unknown) => { open: () => void } }).Razorpay;
+        const RazorpayCtor = (
+          window as unknown as { Razorpay: new (opts: unknown) => { open: () => void } }
+        ).Razorpay;
         const rzp = new RazorpayCtor({
           key: booking.razorpay_key_id,
           amount: booking.price_paise,
@@ -50,6 +99,11 @@ export function PaymentModal({ booking, onClose, onSuccess }: PaymentModalProps)
           name: "Ahoum Sessions",
           description: booking.session_title,
           order_id: orderId,
+          modal: {
+            ondismiss: () => {
+              handleReleaseAndClose();
+            },
+          },
           handler: async (resp: {
             razorpay_order_id: string;
             razorpay_payment_id: string;
@@ -60,6 +114,7 @@ export function PaymentModal({ booking, onClose, onSuccess }: PaymentModalProps)
                 method: "POST",
                 body: JSON.stringify(resp),
               });
+              completedRef.current = true;
               toast.success("Payment verified! Your seat is confirmed.");
               onSuccess();
             } catch (err) {
@@ -82,6 +137,7 @@ export function PaymentModal({ booking, onClose, onSuccess }: PaymentModalProps)
           razorpay_signature: "dev_simulated_signature",
         }),
       });
+      completedRef.current = true;
       toast.success("Test payment completed! Your seat & meeting link are confirmed.");
       onSuccess();
     } catch (err) {
@@ -110,8 +166,8 @@ export function PaymentModal({ booking, onClose, onSuccess }: PaymentModalProps)
           </div>
           <button
             type="button"
-            onClick={onClose}
-            aria-label="Close payment modal"
+            onClick={handleReleaseAndClose}
+            aria-label="Cancel and release seat"
             className="rounded-full p-1.5 text-stone-500 hover:bg-ivory hover:text-ink"
           >
             <X className="h-4 w-4" />
@@ -123,7 +179,7 @@ export function PaymentModal({ booking, onClose, onSuccess }: PaymentModalProps)
             <div className="min-w-0">
               <div className="truncate font-serif text-lg text-ink">{booking.session_title}</div>
               <div className="text-[11px] text-stone-500">
-                Order: {booking.razorpay_order_id || "pending"}
+                Seat held for 3 min · leaving releases it
               </div>
             </div>
             <div className="font-serif text-2xl font-semibold text-forest">
@@ -164,13 +220,25 @@ export function PaymentModal({ booking, onClose, onSuccess }: PaymentModalProps)
             Secured by HMAC verification & server-side status check
           </div>
 
-          <Button type="button" disabled={busy} onClick={completePayment} className="w-full" size="lg">
-            {busy
-              ? "Processing…"
-              : isRealRazorpay
-                ? `Pay ${formatPrice(booking.price_paise)} with Razorpay`
-                : `Complete Test Payment (${formatPrice(booking.price_paise)})`}
-          </Button>
+          <div className="space-y-2">
+            <Button type="button" disabled={busy} onClick={completePayment} className="w-full" size="lg">
+              {busy
+                ? "Processing…"
+                : isRealRazorpay
+                  ? `Pay ${formatPrice(booking.price_paise)} with Razorpay`
+                  : `Complete Test Payment (${formatPrice(booking.price_paise)})`}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={busy}
+              onClick={handleReleaseAndClose}
+              className="w-full text-stone-500"
+            >
+              Back & release seat
+            </Button>
+          </div>
         </div>
       </div>
     </div>

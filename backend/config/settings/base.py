@@ -177,7 +177,7 @@ S3_BUCKET = os.environ.get("S3_BUCKET", "session-images")
 S3_ACCESS_KEY = os.environ.get("S3_ACCESS_KEY", "")
 S3_SECRET_KEY = os.environ.get("S3_SECRET_KEY", "")
 
-BOOKING_HOLD_MINUTES = 10
+BOOKING_HOLD_MINUTES = 3
 MAX_ACTIVE_HOLDS_PER_USER = 3
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024  # 5 MB
 

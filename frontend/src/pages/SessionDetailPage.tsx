@@ -80,7 +80,7 @@ export function SessionDetailPage() {
       qc.invalidateQueries({ queryKey: ["bookings"] });
       if (booking.status === "held" && booking.price_paise > 0) {
         setPendingBooking(booking);
-        toast.info("Seat held — complete payment to confirm your spot.");
+        toast.info("Seat held for 3 minutes — complete payment or close to release.");
       } else {
         toast.success("Seat confirmed! Your private meeting link is now unlocked.");
       }
@@ -264,7 +264,12 @@ export function SessionDetailPage() {
       {pendingBooking && (
         <PaymentModal
           booking={pendingBooking}
-          onClose={() => setPendingBooking(null)}
+          onClose={() => {
+            setPendingBooking(null);
+            qc.invalidateQueries({ queryKey: ["session", id] });
+            qc.invalidateQueries({ queryKey: ["bookings"] });
+            qc.invalidateQueries({ queryKey: ["sessions"] });
+          }}
           onSuccess={() => {
             setPendingBooking(null);
             qc.invalidateQueries({ queryKey: ["session", id] });
