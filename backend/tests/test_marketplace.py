@@ -325,13 +325,33 @@ def test_p0_expired_hold_not_oversold_and_authorized_not_confirmed():
     b1.refresh_from_db()
     assert b1.status == BookingStatus.REFUND_PENDING
 
-    # Once already claimed (REFUND_PENDING), a second worker run skips duplicate refund
+    # Once already actively leased (PROCESSING with future locked_until), duplicate worker skips
+    from apps.payments.models import RefundOperation, RefundOperationStatus
+
     payment.razorpay_payment_id = "pay_auth_1"
     payment.status = PaymentStatus.REFUND_PENDING
     payment.save(update_fields=["razorpay_payment_id", "status"])
+    RefundOperation.objects.create(
+        booking=b1,
+        payment=payment,
+        idempotency_key=f"refund:{b1.id}",
+        amount_paise=payment.amount_paise,
+        status=RefundOperationStatus.PROCESSING,
+        locked_until=timezone.now() + timedelta(seconds=60),
+    )
     process_refund_for_booking(b1.id)
     payment.refresh_from_db()
     assert payment.refund_id == ""
+
+    # Crash recovery: once the PROCESSING lease expires, the next worker reclaims & finishes refund!
+    RefundOperation.objects.filter(booking=b1).update(
+        locked_until=timezone.now() - timedelta(seconds=10)
+    )
+    process_refund_for_booking(b1.id)
+    b1.refresh_from_db()
+    payment.refresh_from_db()
+    assert b1.status == BookingStatus.REFUNDED
+    assert payment.refund_id.startswith("rfnd_dev_")
 
 
 @pytest.mark.django_db
@@ -487,3 +507,86 @@ def test_readiness_audit_history_payment_attempt_and_requeue():
     dead.refresh_from_db()
     assert dead.dead_lettered_at is None
     assert dead.attempts == 0
+
+
+@pytest.mark.django_db
+@override_settings(RAZORPAY_WEBHOOK_SECRET="whsec_async_test")
+def test_async_webhook_inbox_attempt_dedupe_and_claim_token():
+    from django.core.management import call_command
+
+    from apps.bookings.models import BookingStatusHistory
+    from apps.catalog.services import cancel_creator_session
+    from apps.jobs.management.commands.run_jobs import renew_lease
+    from apps.payments.models import (
+        OrderCreationState,
+        PaymentAttempt,
+        WebhookEvent,
+        WebhookStatus,
+    )
+    from apps.payments.services import create_payment_order
+
+    creator = User.objects.create_user(email="as_c@example.com", role=UserRole.CREATOR)
+    u = User.objects.create_user(email="as_u@example.com")
+    s = _make_session(creator, price_paise=50000, capacity=2)
+    booking, _ = reserve(u, s.id, "async-idem-1")
+    payment = create_payment_order(booking)
+    assert payment.order_creation_state == OrderCreationState.READY
+
+    # HTTP webhook endpoint persists receipt ONLY (processed_at is None until worker runs)
+    anon = APIClient()
+    auth_body = json.dumps({
+        "event": "payment.authorized",
+        "payload": {"payment": {"entity": {"id": "pay_same_1", "order_id": payment.razorpay_order_id, "amount": 50000, "currency": "INR"}}},
+    }).encode("utf-8")
+    auth_sig = hmac.new(b"whsec_async_test", auth_body, hashlib.sha256).hexdigest()
+    resp = anon.post(
+        "/api/webhooks/razorpay",
+        data=auth_body,
+        content_type="application/json",
+        HTTP_X_RAZORPAY_SIGNATURE=auth_sig,
+        HTTP_X_RAZORPAY_EVENT_ID="evt_async_1",
+    )
+    assert resp.status_code == 200 and resp.json()["status"] == "accepted"
+    ev = WebhookEvent.objects.get(event_id="evt_async_1")
+    assert ev.status == WebhookStatus.PENDING
+    assert ev.processed_at is None
+
+    # Worker processes webhook asynchronously and sets processed_at
+    run_once()
+    ev.refresh_from_db()
+    assert ev.status == WebhookStatus.PROCESSED
+    assert ev.processed_at is not None
+
+    # Same provider_payment_id in captured & late failed events -> STILL ONE PaymentAttempt, never downgraded!
+    cap_body = json.dumps({
+        "event": "payment.captured",
+        "payload": {"payment": {"entity": {"id": "pay_same_1", "order_id": payment.razorpay_order_id, "amount": 50000, "currency": "INR"}}},
+    }).encode("utf-8")
+    cap_sig = hmac.new(b"whsec_async_test", cap_body, hashlib.sha256).hexdigest()
+    handle_razorpay_webhook(cap_body, cap_sig, "evt_async_2")
+
+    fail_body = json.dumps({
+        "event": "payment.failed",
+        "payload": {"payment": {"entity": {"id": "pay_same_1", "order_id": payment.razorpay_order_id, "error_code": "BAD"}}},
+    }).encode("utf-8")
+    fail_sig = hmac.new(b"whsec_async_test", fail_body, hashlib.sha256).hexdigest()
+    handle_razorpay_webhook(fail_body, fail_sig, "evt_async_3")
+
+    attempts = PaymentAttempt.objects.filter(payment=payment, provider_payment_id="pay_same_1")
+    assert attempts.count() == 1
+    assert attempts.first().status == PaymentStatus.CAPTURED
+
+    # renew_lease rejects wrong claim token
+    job = OutboxJob.objects.create(kind="expire_hold", payload={}, claim_token=uuid.uuid4())
+    assert renew_lease(job.id, uuid.uuid4()) is False
+    assert renew_lease(job.id, job.claim_token) is True
+
+    # Creator cancellation goes through central transition_booking and writes history
+    cancel_creator_session(creator, s.id)
+    assert BookingStatusHistory.objects.filter(
+        booking=booking, to_status=BookingStatus.REFUND_PENDING, reason="creator_cancelled_session"
+    ).exists()
+
+    # Ops commands execute cleanly
+    call_command("reprocess_webhooks", "--dry-run")
+    call_command("reconcile_payments")

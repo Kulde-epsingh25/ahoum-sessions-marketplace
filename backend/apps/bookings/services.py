@@ -1,4 +1,9 @@
-"""Single place for ALL seat and booking state transitions (P1, P2, P4, P5, P6, P14)."""
+"""Single place for ALL seat and booking state transitions (P1, P2, P4, P5, P6, P14).
+
+Global lock order across all transactional services:
+  User -> Session -> Booking -> Payment -> RefundOperation
+Never perform external HTTP calls while holding database row locks.
+"""
 
 from __future__ import annotations
 
@@ -18,32 +23,84 @@ from .models import ACTIVE_BOOKING_STATUSES, Booking, BookingStatus, BookingStat
 
 logger = logging.getLogger(__name__)
 
+# Valid forward state machine transitions for Booking.status
+ALLOWED_TRANSITIONS: dict[str, set[str]] = {
+    BookingStatus.HELD: {
+        BookingStatus.CONFIRMED,
+        BookingStatus.EXPIRED,
+        BookingStatus.CANCELLED,
+    },
+    BookingStatus.CONFIRMED: {
+        BookingStatus.CANCELLED,
+        BookingStatus.REFUND_PENDING,
+    },
+    BookingStatus.EXPIRED: {
+        BookingStatus.CONFIRMED,
+        BookingStatus.REFUND_PENDING,
+    },
+    BookingStatus.REFUND_PENDING: {
+        BookingStatus.REFUNDED,
+    },
+    BookingStatus.REFUNDED: set(),
+    BookingStatus.CANCELLED: set(),
+}
 
-def _record_transition(booking: Booking, from_status: str, to_status: str, reason: str = "") -> None:
-    if from_status == to_status:
-        return
+
+def transition_booking(
+    booking: Booking,
+    new_status: str,
+    *,
+    reason: str = "",
+    hold_expires_at=None,
+    clear_hold: bool = False,
+) -> Booking:
+    """Centralized, validated booking state transition with append-only history."""
+    old_status = booking.status
+    if old_status == new_status:
+        return booking
+
+    allowed = ALLOWED_TRANSITIONS.get(old_status, set())
+    if new_status not in allowed:
+        raise AppError(
+            f"Invalid booking transition: {old_status} -> {new_status}.",
+            code="INVALID_STATE",
+            status_code=409,
+        )
+
+    booking.status = new_status
+    update_fields = ["status", "updated_at"]
+    if clear_hold:
+        booking.hold_expires_at = None
+        update_fields.append("hold_expires_at")
+    elif hold_expires_at is not None:
+        booking.hold_expires_at = hold_expires_at
+        update_fields.append("hold_expires_at")
+
+    booking.save(update_fields=update_fields)
     BookingStatusHistory.objects.create(
         booking=booking,
-        from_status=from_status,
-        to_status=to_status,
+        from_status=old_status,
+        to_status=new_status,
         reason=reason,
     )
+    return booking
 
 
 def expire_stale_holds(session: Session) -> int:
     """Release expired holds for an ALREADY-LOCKED session. Returns number of freed seats."""
     now = timezone.now()
-    stale_qs = Booking.objects.select_for_update(of=("self",)).filter(
-        session=session,
-        status=BookingStatus.HELD,
-        hold_expires_at__lte=now,
+    stale_bookings = list(
+        Booking.objects.select_for_update(of=("self",)).filter(
+            session=session,
+            status=BookingStatus.HELD,
+            hold_expires_at__lte=now,
+        )
     )
-    stale_ids = list(stale_qs.values_list("id", flat=True))
-    if not stale_ids:
+    if not stale_bookings:
         return 0
-    count = Booking.objects.filter(id__in=stale_ids).update(
-        status=BookingStatus.EXPIRED, updated_at=now
-    )
+    for booking in stale_bookings:
+        transition_booking(booking, BookingStatus.EXPIRED, reason="hold_expired")
+    count = len(stale_bookings)
     session.seats_taken = max(0, session.seats_taken - count)
     session.save(update_fields=["seats_taken", "updated_at"])
     logger.info("Expired %d stale hold(s) for session %s", count, session.id)
@@ -79,10 +136,10 @@ def reserve(user: User, session_id, idempotency_key: str) -> tuple[Booking, bool
         return existing_idem, False
 
     # 2. Lock User row to enforce active-hold cap across concurrent tabs (P14)
-    locked_user = User.objects.select_for_update().get(pk=user.id)
+    locked_user = User.objects.select_for_update(of=("self",)).get(pk=user.id)
 
     # 3. Lock Session row before checking seats or creating bookings (P1)
-    session = Session.objects.select_for_update().filter(pk=session_id).first()
+    session = Session.objects.select_for_update(of=("self",)).filter(pk=session_id).first()
     if not session:
         raise AppError("Session not found.", code="NOT_FOUND", status_code=404)
 
@@ -140,14 +197,24 @@ def reserve(user: User, session_id, idempotency_key: str) -> tuple[Booking, bool
             "Duplicate booking request detected.", code="ALREADY_BOOKED", status_code=409
         ) from exc
 
+    BookingStatusHistory.objects.create(
+        booking=booking,
+        from_status="",
+        to_status=booking.status,
+        reason="reserve",
+    )
+
     session.seats_taken += 1
     session.save(update_fields=["seats_taken", "updated_at"])
-    _record_transition(booking, "", booking.status, reason="reserve")
 
     if is_paid and hold_until:
         OutboxJob.objects.create(
             kind="expire_hold",
-            payload={"booking_id": str(booking.id), "session_id": str(session.id), "owner_id": str(locked_user.id)},
+            payload={
+                "booking_id": str(booking.id),
+                "session_id": str(session.id),
+                "owner_id": str(locked_user.id),
+            },
             run_at=hold_until,
         )
 
@@ -173,33 +240,36 @@ def confirm_booking(booking_id) -> Booking:
     now = timezone.now()
     if booking.status == BookingStatus.HELD:
         if booking.hold_expires_at is not None and booking.hold_expires_at <= now:
-            # Hold has expired before worker ran: release stale holds first,
-            # then fall through to the safe reclaim-or-refund path below.
             expire_stale_holds(session)
             booking.refresh_from_db()
         else:
-            prev = booking.status
-            booking.status = BookingStatus.CONFIRMED
-            booking.hold_expires_at = None
-            booking.save(update_fields=["status", "hold_expires_at", "updated_at"])
-            _record_transition(booking, prev, booking.status, reason="payment_captured")
+            transition_booking(
+                booking,
+                BookingStatus.CONFIRMED,
+                reason="payment_captured",
+                clear_hold=True,
+            )
             logger.info("Confirmed held booking %s", booking.id)
             return booking
 
     if booking.status == BookingStatus.EXPIRED:
         expire_stale_holds(session)
         if session.seats_taken < session.capacity and session.status == SessionStatus.PUBLISHED:
-            booking.status = BookingStatus.CONFIRMED
-            booking.hold_expires_at = None
-            booking.save(update_fields=["status", "hold_expires_at", "updated_at"])
+            transition_booking(
+                booking,
+                BookingStatus.CONFIRMED,
+                reason="late_payment_reclaimed",
+                clear_hold=True,
+            )
             session.seats_taken += 1
             session.save(update_fields=["seats_taken", "updated_at"])
-            _record_transition(booking, BookingStatus.EXPIRED, booking.status, reason="late_payment_reclaimed")
             logger.info("Recovered expired booking %s on late payment", booking.id)
         else:
-            booking.status = BookingStatus.REFUND_PENDING
-            booking.save(update_fields=["status", "updated_at"])
-            _record_transition(booking, BookingStatus.EXPIRED, booking.status, reason="late_payment_full_refund")
+            transition_booking(
+                booking,
+                BookingStatus.REFUND_PENDING,
+                reason="late_payment_full_refund",
+            )
             OutboxJob.objects.create(
                 kind="process_refund",
                 payload={"booking_id": str(booking.id), "owner_id": str(booking.user_id)},
@@ -217,8 +287,8 @@ def cancel_booking(user: User, booking_id) -> Booking:
     if not b_ref:
         raise AppError("Booking not found.", code="NOT_FOUND", status_code=404)
 
-    session = Session.objects.select_for_update().get(pk=b_ref.session_id)
-    booking = Booking.objects.select_for_update().get(pk=booking_id)
+    session = Session.objects.select_for_update(of=("self",)).get(pk=b_ref.session_id)
+    booking = Booking.objects.select_for_update(of=("self",)).get(pk=booking_id)
 
     if booking.status in (BookingStatus.CANCELLED, BookingStatus.REFUND_PENDING, BookingStatus.REFUNDED):
         return booking
@@ -226,26 +296,36 @@ def cancel_booking(user: User, booking_id) -> Booking:
         raise AppError("Expired booking cannot be cancelled.", code="INVALID_STATE", status_code=409)
 
     now = timezone.now()
-    prev_status = booking.status
     was_holding_seat = booking.status in ACTIVE_BOOKING_STATUSES
 
     if booking.status == BookingStatus.CONFIRMED and booking.price_paise > 0:
         cutoff_time = booking.starts_at_booked - timedelta(hours=booking.cutoff_hours)
         eligible_for_refund = booking.schedule_changed or (now <= cutoff_time)
         if eligible_for_refund:
-            booking.status = BookingStatus.REFUND_PENDING
+            transition_booking(
+                booking,
+                BookingStatus.REFUND_PENDING,
+                reason="user_cancelled_refundable",
+                clear_hold=True,
+            )
             OutboxJob.objects.create(
                 kind="process_refund",
                 payload={"booking_id": str(booking.id), "owner_id": str(booking.user_id)},
             )
         else:
-            booking.status = BookingStatus.CANCELLED
+            transition_booking(
+                booking,
+                BookingStatus.CANCELLED,
+                reason="user_cancelled_past_cutoff",
+                clear_hold=True,
+            )
     else:
-        booking.status = BookingStatus.CANCELLED
-
-    booking.hold_expires_at = None
-    booking.save(update_fields=["status", "hold_expires_at", "updated_at"])
-    _record_transition(booking, prev_status, booking.status, reason="user_cancelled")
+        transition_booking(
+            booking,
+            BookingStatus.CANCELLED,
+            reason="user_cancelled",
+            clear_hold=True,
+        )
 
     if was_holding_seat and session.status != SessionStatus.CANCELLED:
         session.seats_taken = max(0, session.seats_taken - 1)

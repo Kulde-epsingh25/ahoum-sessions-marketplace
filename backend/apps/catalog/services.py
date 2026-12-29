@@ -106,6 +106,8 @@ def cancel_creator_session(creator, session_id) -> Session:
     if session.status == SessionStatus.CANCELLED:
         return session
 
+    from apps.bookings.services import transition_booking
+
     session.status = SessionStatus.CANCELLED
     active_bookings = list(
         Booking.objects.select_for_update(of=("self",))
@@ -113,15 +115,23 @@ def cancel_creator_session(creator, session_id) -> Session:
     )
     for booking in active_bookings:
         if booking.status == BookingStatus.CONFIRMED and booking.price_paise > 0:
-            booking.status = BookingStatus.REFUND_PENDING
-            booking.save(update_fields=["status", "updated_at"])
+            transition_booking(
+                booking,
+                BookingStatus.REFUND_PENDING,
+                reason="creator_cancelled_session",
+                clear_hold=True,
+            )
             OutboxJob.objects.create(
                 kind="process_refund",
                 payload={"booking_id": str(booking.id), "owner_id": str(booking.user_id)},
             )
         else:
-            booking.status = BookingStatus.CANCELLED
-            booking.save(update_fields=["status", "updated_at"])
+            transition_booking(
+                booking,
+                BookingStatus.CANCELLED,
+                reason="creator_cancelled_session",
+                clear_hold=True,
+            )
     session.seats_taken = 0
     session.save(update_fields=["status", "seats_taken", "updated_at"])
     return session

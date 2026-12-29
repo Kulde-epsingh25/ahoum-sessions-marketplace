@@ -1,10 +1,12 @@
-"""Transactional outbox worker with SKIP LOCKED, lease recovery, and SIGTERM drain (P20, P28)."""
+"""Transactional outbox worker with SKIP LOCKED, claim_token ownership, jitter backoff, and SIGTERM drain."""
 
 from __future__ import annotations
 
 import logging
+import random
 import signal
 import time
+import uuid
 from datetime import timedelta
 
 from django.core.management.base import BaseCommand
@@ -14,7 +16,7 @@ from django.utils import timezone
 from apps.bookings.services import expire_stale_holds
 from apps.catalog.models import Session
 from apps.jobs.models import OutboxJob
-from apps.payments.services import process_refund_for_booking
+from apps.payments.services import process_refund_for_booking, process_webhook_event
 
 logger = logging.getLogger(__name__)
 LEASE_TIMEOUT_SECONDS = 120
@@ -26,45 +28,58 @@ def dispatch_job(job: OutboxJob) -> None:
         sid = job.payload.get("session_id")
         if sid:
             with transaction.atomic():
-                session = Session.objects.select_for_update().filter(pk=sid).first()
+                session = Session.objects.select_for_update(of=("self",)).filter(pk=sid).first()
                 if session:
                     expire_stale_holds(session)
     elif job.kind == "process_refund":
         bid = job.payload.get("booking_id")
         if bid:
             process_refund_for_booking(bid)
+    elif job.kind == "process_webhook":
+        event_id = job.payload.get("event_id")
+        if event_id:
+            process_webhook_event(event_id)
     else:
         logger.warning("Unknown outbox job kind: %s", job.kind)
 
 
-def renew_lease(job_id) -> None:
-    """Extend a running job's lease timestamp for long-running handlers."""
-    OutboxJob.objects.filter(pk=job_id, done_at__isnull=True).update(locked_at=timezone.now())
+def renew_lease(job_id, claim_token) -> bool:
+    """Extend a running job's lease ONLY if this worker still owns claim_token."""
+    updated = OutboxJob.objects.filter(
+        pk=job_id,
+        claim_token=claim_token,
+        done_at__isnull=True,
+    ).update(locked_at=timezone.now())
+    return updated == 1
+
+
+def _backoff_with_jitter(attempts: int) -> timedelta:
+    base = min(300, 10 * (2 ** attempts))
+    jitter = random.uniform(0.0, max(1.0, base * 0.2))
+    return timedelta(seconds=base + jitter)
 
 
 def run_once(batch_size: int = 10) -> int:
-    """Claim and process due jobs (recovers crashed worker leases and dead-letters exhausted jobs)."""
+    """Claim and process due jobs with claim_token ownership checks and dead-lettering."""
     now = timezone.now()
     stale_cutoff = now - timedelta(seconds=LEASE_TIMEOUT_SECONDS)
 
     with transaction.atomic():
-        # Dead-letter any abandoned job that has exhausted retries
         exhausted = OutboxJob.objects.filter(
             done_at__isnull=True,
             dead_lettered_at__isnull=True,
             locked_at__lt=stale_cutoff,
             attempts__gte=MAX_ATTEMPTS,
-        ).update(dead_lettered_at=now, locked_at=None)
+        ).update(dead_lettered_at=now, locked_at=None, claim_token=None)
         if exhausted:
             logger.error("Dead-lettered %d exhausted outbox job(s)", exhausted)
 
-        # Recover abandoned jobs from crashed workers (P20)
         OutboxJob.objects.filter(
             done_at__isnull=True,
             dead_lettered_at__isnull=True,
             locked_at__lt=stale_cutoff,
             attempts__lt=MAX_ATTEMPTS,
-        ).update(locked_at=None)
+        ).update(locked_at=None, claim_token=None)
 
         jobs = list(
             OutboxJob.objects.select_for_update(skip_locked=True)
@@ -77,25 +92,40 @@ def run_once(batch_size: int = 10) -> int:
             )
             .order_by("run_at")[:batch_size]
         )
+        claimed: list[tuple[OutboxJob, uuid.UUID]] = []
         for j in jobs:
+            token = uuid.uuid4()
             j.locked_at = now
+            j.claim_token = token
             j.attempts += 1
-            j.save(update_fields=["locked_at", "attempts"])
+            j.save(update_fields=["locked_at", "claim_token", "attempts"])
+            claimed.append((j, token))
 
     processed = 0
-    for j in jobs:
+    for j, token in claimed:
         try:
             dispatch_job(j)
-            j.done_at = timezone.now()
-            j.locked_at = None
-            j.save(update_fields=["done_at", "locked_at"])
-            processed += 1
+            updated = OutboxJob.objects.filter(
+                pk=j.id,
+                claim_token=token,
+                done_at__isnull=True,
+            ).update(done_at=timezone.now(), locked_at=None, claim_token=None)
+            if updated == 1:
+                processed += 1
+            else:
+                logger.warning("Job %s claim token %s lost before completion", j.id, token)
         except Exception as exc:
-            j.last_error = str(exc)
-            j.locked_at = None
             if j.attempts >= MAX_ATTEMPTS:
-                j.dead_lettered_at = timezone.now()
-                j.save(update_fields=["last_error", "locked_at", "dead_lettered_at"])
+                OutboxJob.objects.filter(
+                    pk=j.id,
+                    claim_token=token,
+                    done_at__isnull=True,
+                ).update(
+                    last_error=str(exc),
+                    locked_at=None,
+                    claim_token=None,
+                    dead_lettered_at=timezone.now(),
+                )
                 logger.error(
                     "Outbox job %s dead-lettered after %d attempts: %s",
                     j.id,
@@ -103,9 +133,16 @@ def run_once(batch_size: int = 10) -> int:
                     exc,
                 )
             else:
-                backoff = timedelta(seconds=min(300, 10 * (2 ** j.attempts)))
-                j.run_at = timezone.now() + backoff
-                j.save(update_fields=["last_error", "locked_at", "run_at"])
+                OutboxJob.objects.filter(
+                    pk=j.id,
+                    claim_token=token,
+                    done_at__isnull=True,
+                ).update(
+                    last_error=str(exc),
+                    locked_at=None,
+                    claim_token=None,
+                    run_at=timezone.now() + _backoff_with_jitter(j.attempts),
+                )
                 logger.exception("Outbox job %s failed (attempt %d)", j.id, j.attempts)
     return processed
 

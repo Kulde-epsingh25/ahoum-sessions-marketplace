@@ -47,7 +47,7 @@ def test_20_users_compete_for_last_seat():
             reserve(users[idx], session.id, f"race-{idx}")
             return "ok"
         except AppError as exc:
-            return exc.code
+            return exc.default_code
 
     with ThreadPoolExecutor(max_workers=20) as pool:
         results = list(pool.map(attempt, range(20)))
@@ -86,7 +86,7 @@ def test_concurrent_overlapping_publish_serialized():
             publish_creator_session(creator, sid)
             return "ok"
         except AppError as exc:
-            return exc.code
+            return exc.default_code
 
     with ThreadPoolExecutor(max_workers=2) as pool:
         results = list(pool.map(pub, [s1.id, s2.id]))
