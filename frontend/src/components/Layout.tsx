@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import { CalendarDays, ChevronDown, LayoutDashboard, LogOut, Menu, Sparkles, X } from "lucide-react";
 import { useAuth } from "../auth/AuthContext";
 import { cn, getInitials } from "../lib/utils";
+import { NotificationBell } from "./NotificationBell";
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const { user, logout } = useAuth();
@@ -61,9 +62,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
               </Link>
             )}
 
-            <div className="ml-2">
+            <div className="ml-2 flex items-center gap-2">
               {user ? (
-                <div className="relative" ref={menuRef}>
+                <>
+                  <NotificationBell />
+                  <div className="relative" ref={menuRef}>
                   <button
                     onClick={() => setMenuOpen((o) => !o)}
                     aria-expanded={menuOpen}
@@ -123,7 +126,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
                       </button>
                     </div>
                   )}
-                </div>
+                  </div>
+                </>
               ) : (
                 <Link
                   to="/auth/done"
