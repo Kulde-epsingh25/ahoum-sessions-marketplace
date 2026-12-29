@@ -13,9 +13,11 @@ from rest_framework.views import APIView
 
 from config.exceptions import AppError
 
-from .models import UserRole
+from .models import User, UserRole
 from .oauth import (
+    build_github_authorization_url,
     build_google_authorization_url,
+    exchange_github_code,
     exchange_google_code,
     get_or_create_oauth_user,
 )
@@ -42,8 +44,12 @@ class GoogleStartView(APIView):
     permission_classes = [AllowAny]
     throttle_scope = "auth"
 
-    def get(self, _request):
+    def get(self, request):
         if not settings.GOOGLE_CLIENT_ID or not settings.GOOGLE_CLIENT_SECRET:
+            if "text/html" in request.headers.get("Accept", ""):
+                return HttpResponseRedirect(
+                    f"{settings.APP_ORIGIN}/auth/done?error=Google+OAuth+is+not+configured+yet."
+                )
             return Response(
                 {
                     "code": "OAUTH_NOT_CONFIGURED",
@@ -53,6 +59,117 @@ class GoogleStartView(APIView):
             )
         auth_url, _state = build_google_authorization_url()
         return HttpResponseRedirect(auth_url)
+
+
+class GitHubStartView(APIView):
+    permission_classes = [AllowAny]
+    throttle_scope = "auth"
+
+    def get(self, request):
+        if not settings.GITHUB_CLIENT_ID or not settings.GITHUB_CLIENT_SECRET:
+            if "text/html" in request.headers.get("Accept", ""):
+                return HttpResponseRedirect(
+                    f"{settings.APP_ORIGIN}/auth/done?error=GitHub+OAuth+is+not+configured+yet."
+                )
+            return Response(
+                {
+                    "code": "OAUTH_NOT_CONFIGURED",
+                    "detail": "GitHub OAuth credentials are not configured in environment.",
+                },
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        auth_url, _state = build_github_authorization_url()
+        return HttpResponseRedirect(auth_url)
+
+
+class GitHubCallbackView(APIView):
+    permission_classes = [AllowAny]
+    throttle_scope = "auth"
+
+    def get(self, request):
+        error = request.query_params.get("error")
+        if error:
+            return HttpResponseRedirect(f"{settings.APP_ORIGIN}/auth/done?error={error}")
+        code = request.query_params.get("code")
+        state = request.query_params.get("state")
+        if not code or not state:
+            return HttpResponseRedirect(f"{settings.APP_ORIGIN}/auth/done?error=missing_params")
+        try:
+            claims = exchange_github_code(code=code, state=state)
+            user = get_or_create_oauth_user(
+                provider="github",
+                subject=claims["sub"],
+                email=claims["email"],
+                name=claims.get("name", ""),
+                avatar_url=claims.get("picture", ""),
+            )
+        except Exception as exc:
+            logger.warning("GitHub OAuth callback failed: %s", type(exc).__name__)
+            return HttpResponseRedirect(f"{settings.APP_ORIGIN}/auth/done?error=auth_failed")
+
+        _access, refresh = issue_token_pair(user)
+        redirect = HttpResponseRedirect(f"{settings.APP_ORIGIN}/auth/done?ok=1")
+        set_refresh_cookie(redirect, refresh)  # type: ignore[arg-type]
+        return redirect
+
+
+class RegisterView(APIView):
+    """Email + password sign-up issuing access JWT + HttpOnly refresh cookie."""
+
+    permission_classes = [AllowAny]
+    throttle_scope = "auth"
+
+    def post(self, request):
+        email = str(request.data.get("email", "")).strip().lower()
+        name = str(request.data.get("name", "")).strip()
+        password = str(request.data.get("password", ""))
+
+        if not email or "@" not in email:
+            raise AppError("Please enter a valid email address.", code="VALIDATION_ERROR", status_code=400)
+        if len(name) < 2:
+            raise AppError("Please enter your full name.", code="VALIDATION_ERROR", status_code=400)
+        if len(password) < 8:
+            raise AppError("Password must be at least 8 characters.", code="VALIDATION_ERROR", status_code=400)
+        if User.objects.filter(email=email).exists():
+            raise AppError(
+                "An account with this email already exists. Try signing in instead.",
+                code="EMAIL_EXISTS",
+                status_code=409,
+            )
+
+        user = User.objects.create_user(email=email, name=name, password=password)
+        access, refresh = issue_token_pair(user)
+        resp = Response(
+            {"access": access, "user": UserProfileSerializer(user).data},
+            status=status.HTTP_201_CREATED,
+        )
+        set_refresh_cookie(resp, refresh)
+        return resp
+
+
+class EmailLoginView(APIView):
+    """Email + password sign-in issuing access JWT + HttpOnly refresh cookie."""
+
+    permission_classes = [AllowAny]
+    throttle_scope = "auth"
+
+    def post(self, request):
+        email = str(request.data.get("email", "")).strip().lower()
+        password = str(request.data.get("password", ""))
+        if not email or not password:
+            raise AppError("Email and password are required.", code="VALIDATION_ERROR", status_code=400)
+
+        user = User.objects.filter(email=email).first()
+        if not user or not user.has_usable_password() or not user.check_password(password):
+            raise AppError(
+                "Invalid email or password.",
+                code="INVALID_CREDENTIALS",
+                status_code=401,
+            )
+        access, refresh = issue_token_pair(user)
+        resp = Response({"access": access, "user": UserProfileSerializer(user).data})
+        set_refresh_cookie(resp, refresh)
+        return resp
 
 
 class GoogleCallbackView(APIView):

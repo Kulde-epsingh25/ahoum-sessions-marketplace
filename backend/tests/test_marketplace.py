@@ -597,3 +597,45 @@ def test_async_webhook_inbox_attempt_dedupe_and_claim_token():
     assert any(n["kind"] == "session_cancelled" for n in notifs)
     nid = notifs[0]["id"]
     assert uc.post(f"/api/me/notifications/{nid}/read").json()["read_at"] is not None
+
+
+@pytest.mark.django_db
+def test_email_register_login_and_github_unconfigured():
+    anon = APIClient()
+
+    # Register with email & password
+    r = anon.post(
+        "/api/auth/register",
+        {"name": "Maya Rao", "email": "maya@example.com", "password": "strongpassword123"},
+        format="json",
+    )
+    assert r.status_code == 201
+    assert "access" in r.json() and r.json()["user"]["email"] == "maya@example.com"
+
+    # Duplicate email rejected cleanly
+    dup = anon.post(
+        "/api/auth/register",
+        {"name": "Maya Two", "email": "maya@example.com", "password": "strongpassword123"},
+        format="json",
+    )
+    assert dup.status_code == 409
+
+    # Wrong password rejected
+    bad = anon.post(
+        "/api/auth/login",
+        {"email": "maya@example.com", "password": "wrongpassword"},
+        format="json",
+    )
+    assert bad.status_code == 401
+
+    # Correct login succeeds
+    ok = anon.post(
+        "/api/auth/login",
+        {"email": "maya@example.com", "password": "strongpassword123"},
+        format="json",
+    )
+    assert ok.status_code == 200 and "access" in ok.json()
+
+    # GitHub OAuth unconfigured returns 503 for API clients
+    gh = anon.get("/api/auth/github/start")
+    assert gh.status_code == 503

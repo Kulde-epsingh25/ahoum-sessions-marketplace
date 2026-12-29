@@ -18,6 +18,10 @@ from .models import OAuthIdentity, User
 GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
 GOOGLE_JWKS_URL = "https://www.googleapis.com/oauth2/v3/certs"
+GITHUB_AUTH_URL = "https://github.com/login/oauth/authorize"
+GITHUB_TOKEN_URL = "https://github.com/login/oauth/access_token"
+GITHUB_USER_URL = "https://api.github.com/user"
+GITHUB_EMAILS_URL = "https://api.github.com/user/emails"
 STATE_TTL_SECONDS = 300
 
 
@@ -122,3 +126,63 @@ def get_or_create_oauth_user(
     user = User.objects.create_user(email=email, name=name, avatar_url=avatar_url)
     OAuthIdentity.objects.create(user=user, provider=provider, subject=subject)
     return user
+
+
+def build_github_authorization_url() -> tuple[str, str]:
+    """Create state, cache briefly, and return GitHub OAuth authorize URL."""
+    state = secrets.token_urlsafe(24)
+    cache.set(f"github_oauth_state:{state}", {"active": True}, timeout=STATE_TTL_SECONDS)
+    params = {
+        "client_id": settings.GITHUB_CLIENT_ID,
+        "redirect_uri": settings.GITHUB_REDIRECT_URI,
+        "scope": "read:user user:email",
+        "state": state,
+    }
+    return f"{GITHUB_AUTH_URL}?{urlencode(params)}", state
+
+
+def exchange_github_code(code: str, state: str) -> dict:
+    """Validate state, exchange code for token, and fetch verified primary email."""
+    saved = cache.get(f"github_oauth_state:{state}")
+    cache.delete(f"github_oauth_state:{state}")
+    if not saved:
+        raise ValueError("Invalid or expired OAuth state.")
+
+    tok_resp = httpx.post(
+        GITHUB_TOKEN_URL,
+        headers={"Accept": "application/json"},
+        data={
+            "client_id": settings.GITHUB_CLIENT_ID,
+            "client_secret": settings.GITHUB_CLIENT_SECRET,
+            "code": code,
+            "redirect_uri": settings.GITHUB_REDIRECT_URI,
+        },
+        timeout=10.0,
+    )
+    tok_resp.raise_for_status()
+    access_token = tok_resp.json().get("access_token")
+    if not access_token:
+        raise ValueError("Missing GitHub access token.")
+
+    auth_headers = {"Authorization": f"Bearer {access_token}", "Accept": "application/json"}
+    profile_resp = httpx.get(GITHUB_USER_URL, headers=auth_headers, timeout=10.0)
+    profile_resp.raise_for_status()
+    profile = profile_resp.json()
+
+    email = (profile.get("email") or "").strip().lower()
+    if not email:
+        emails_resp = httpx.get(GITHUB_EMAILS_URL, headers=auth_headers, timeout=10.0)
+        emails_resp.raise_for_status()
+        for entry in emails_resp.json():
+            if entry.get("primary") and entry.get("verified") and entry.get("email"):
+                email = entry["email"].strip().lower()
+                break
+    if not email:
+        raise ValueError("No verified email found on GitHub account.")
+
+    return {
+        "sub": str(profile["id"]),
+        "email": email,
+        "name": profile.get("name") or profile.get("login") or "",
+        "picture": profile.get("avatar_url") or "",
+    }
