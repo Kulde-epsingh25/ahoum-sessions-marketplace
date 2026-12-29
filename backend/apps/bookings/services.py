@@ -20,9 +20,9 @@ logger = logging.getLogger(__name__)
 
 
 def expire_stale_holds(session: Session) -> int:
-    """Release expired holds for a ALREADY-LOCKED session. Returns number of freed seats."""
+    """Release expired holds for an ALREADY-LOCKED session. Returns number of freed seats."""
     now = timezone.now()
-    stale_qs = Booking.objects.select_for_update().filter(
+    stale_qs = Booking.objects.select_for_update(of=("self",)).filter(
         session=session,
         status=BookingStatus.HELD,
         hold_expires_at__lte=now,
@@ -145,20 +145,32 @@ def reserve(user: User, session_id, idempotency_key: str) -> tuple[Booking, bool
 
 @transaction.atomic
 def confirm_booking(booking_id) -> Booking:
-    """Forward-only confirmation. Handles late payments after hold expiry (P3, P4)."""
-    b_ref = Booking.objects.select_related("session").get(pk=booking_id)
-    session = Session.objects.select_for_update().get(pk=b_ref.session_id)
-    booking = Booking.objects.select_for_update().get(pk=booking_id)
+    """Forward-only confirmation with standardized lock order: Session -> Booking.
+
+    Never confirms an expired hold merely because its stored status is still HELD.
+    On late payment after expiry, reclaims a seat only if capacity remains; otherwise
+    transitions to REFUND_PENDING and queues an outbox refund job (P3, P4).
+    """
+    session_id = Booking.objects.values_list("session_id", flat=True).get(pk=booking_id)
+    session = Session.objects.select_for_update(of=("self",)).get(pk=session_id)
+    booking = Booking.objects.select_for_update(of=("self",)).get(pk=booking_id)
 
     if booking.status == BookingStatus.CONFIRMED:
         return booking
 
+    now = timezone.now()
     if booking.status == BookingStatus.HELD:
-        booking.status = BookingStatus.CONFIRMED
-        booking.hold_expires_at = None
-        booking.save(update_fields=["status", "hold_expires_at", "updated_at"])
-        logger.info("Confirmed held booking %s", booking.id)
-        return booking
+        if booking.hold_expires_at is not None and booking.hold_expires_at <= now:
+            # Hold has expired before worker ran: release stale holds first,
+            # then fall through to the safe reclaim-or-refund path below.
+            expire_stale_holds(session)
+            booking.refresh_from_db()
+        else:
+            booking.status = BookingStatus.CONFIRMED
+            booking.hold_expires_at = None
+            booking.save(update_fields=["status", "hold_expires_at", "updated_at"])
+            logger.info("Confirmed held booking %s", booking.id)
+            return booking
 
     if booking.status == BookingStatus.EXPIRED:
         expire_stale_holds(session)

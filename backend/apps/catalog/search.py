@@ -113,14 +113,15 @@ def _search_postgres(qs: QuerySet[Session], query: str) -> QuerySet[Session]:
         TrigramWordSimilarity,
     )
 
+    # Exact match to the GIN functional index in 0002_postgres_search_indexes.py
     vector = (
         SearchVector("title", weight="A", config="english")
         + SearchVector("description", weight="B", config="english")
-        + SearchVector("creator__name", weight="C", config="english")
     )
     fts_query = SearchQuery(query, search_type="websearch", config="english")
 
     annotated = qs.annotate(
+        search=vector,
         fts_rank=SearchRank(vector, fts_query),
         title_word_sim=TrigramWordSimilarity(query, "title"),
         title_sim=TrigramSimilarity("title", query),
@@ -138,7 +139,7 @@ def _search_postgres(qs: QuerySet[Session], query: str) -> QuerySet[Session]:
     )
 
     return annotated.filter(
-        Q(fts_rank__gt=0.0)
+        Q(search=fts_query)
         | Q(title_word_sim__gte=_PG_MIN_SIMILARITY)
         | Q(title_sim__gte=0.18)
         | Q(desc_word_sim__gte=_PG_MIN_SIMILARITY + 0.06)

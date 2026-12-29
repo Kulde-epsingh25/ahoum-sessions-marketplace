@@ -264,3 +264,71 @@ def test_hybrid_search_fuzzy_and_ranked():
     r4 = anon.get("/api/sessions", {"q": "zzzzquantum"})
     assert r4.status_code == 200
     assert r4.json()["count"] == 0
+
+
+@pytest.mark.django_db
+@override_settings(RAZORPAY_WEBHOOK_SECRET="whsec_p0_test")
+def test_p0_expired_hold_not_oversold_and_authorized_not_confirmed():
+    from apps.bookings.services import confirm_booking
+    from apps.payments.services import create_payment_order, process_refund_for_booking
+
+    creator = User.objects.create_user(email="cp0@example.com", role=UserRole.CREATOR)
+    u1 = User.objects.create_user(email="u1p0@example.com")
+    u2 = User.objects.create_user(email="u2p0@example.com")
+
+    session = _make_session(creator, price_paise=50000, capacity=1)
+    b1, _ = reserve(u1, session.id, "p0-key-1")
+    payment = create_payment_order(b1)
+
+    # Order creation is idempotent for the same booking
+    assert create_payment_order(b1).id == payment.id
+
+    # payment.authorized MUST NOT confirm booking prematurely
+    auth_body = json.dumps({
+        "event": "payment.authorized",
+        "payload": {"payment": {"entity": {"id": "pay_auth_1", "order_id": payment.razorpay_order_id, "amount": 50000, "currency": "INR"}}},
+    }).encode("utf-8")
+    auth_sig = hmac.new(b"whsec_p0_test", auth_body, hashlib.sha256).hexdigest()
+    assert handle_razorpay_webhook(auth_body, auth_sig, "evt_auth_1") == "processed"
+    b1.refresh_from_db()
+    payment.refresh_from_db()
+    assert b1.status == BookingStatus.HELD
+    assert payment.status == PaymentStatus.AUTHORIZED
+
+    # Currency mismatch webhook MUST NOT capture or confirm
+    bad_curr_body = json.dumps({
+        "event": "payment.captured",
+        "payload": {"payment": {"entity": {"id": "pay_cap_bad", "order_id": payment.razorpay_order_id, "amount": 50000, "currency": "USD"}}},
+    }).encode("utf-8")
+    bad_curr_sig = hmac.new(b"whsec_p0_test", bad_curr_body, hashlib.sha256).hexdigest()
+    assert handle_razorpay_webhook(bad_curr_body, bad_curr_sig, "evt_bad_curr") == "processed"
+    b1.refresh_from_db()
+    assert b1.status == BookingStatus.HELD
+
+    # Simulate b1's hold expiring BEFORE worker ran, then u2 takes the freed seat
+    b1.hold_expires_at = timezone.now() - timedelta(minutes=2)
+    b1.save(update_fields=["hold_expires_at"])
+    b2, _ = reserve(u2, session.id, "p0-key-2")
+    assert b2.status == BookingStatus.HELD
+
+    # Late confirmation of b1 MUST NOT oversell; must transition to REFUND_PENDING
+    b1_after = confirm_booking(b1.id)
+    assert b1_after.status == BookingStatus.REFUND_PENDING
+    session.refresh_from_db()
+    assert session.seats_taken == 1
+    assert OutboxJob.objects.filter(kind="process_refund", payload__booking_id=str(b1.id)).exists()
+
+    # Refund claim safety: missing payment ID does NOT falsely mark REFUNDED
+    payment.razorpay_payment_id = None
+    payment.save(update_fields=["razorpay_payment_id"])
+    process_refund_for_booking(b1.id)
+    b1.refresh_from_db()
+    assert b1.status == BookingStatus.REFUND_PENDING
+
+    # Once already claimed (REFUND_PENDING), a second worker run skips duplicate refund
+    payment.razorpay_payment_id = "pay_auth_1"
+    payment.status = PaymentStatus.REFUND_PENDING
+    payment.save(update_fields=["razorpay_payment_id", "status"])
+    process_refund_for_booking(b1.id)
+    payment.refresh_from_db()
+    assert payment.refund_id == ""
