@@ -64,6 +64,23 @@ class Booking(models.Model):
         return f"Booking {self.id} ({self.status})"
 
 
+class BookingStatusHistory(models.Model):
+    """Append-only audit trail for booking state transitions."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    booking = models.ForeignKey(Booking, on_delete=models.CASCADE, related_name="status_history")
+    from_status = models.CharField(max_length=20, blank=True)
+    to_status = models.CharField(max_length=20)
+    reason = models.CharField(max_length=160, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at"]
+
+    def __str__(self) -> str:
+        return f"{self.booking_id}: {self.from_status or 'NEW'} -> {self.to_status}"
+
+
 class WaitlistStatus(models.TextChoices):
     WAITING = "waiting", "Waiting"
     NOTIFIED = "notified", "Notified"

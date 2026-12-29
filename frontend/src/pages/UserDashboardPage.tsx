@@ -9,6 +9,7 @@ import { Calendar, Download, ExternalLink, Sparkles } from "lucide-react";
 import { apiFetch, ApiError, getAccessToken } from "../api/client";
 import { formatLocalDateTime, formatPrice, type BookingItem, type UserProfile } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
+import { HoldCountdown } from "../components/HoldCountdown";
 import { StatusBadge } from "../components/StatusBadge";
 import { Button } from "../components/ui/button";
 import { Skeleton } from "../components/ui/skeleton";
@@ -173,6 +174,12 @@ export function UserDashboardPage() {
                     </div>
                     <StatusBadge status={b.status} />
                   </div>
+
+                  {b.status === "held" && b.hold_expires_at && (
+                    <div className="mt-2.5">
+                      <HoldCountdown expiresAt={b.hold_expires_at} />
+                    </div>
+                  )}
 
                   {b.schedule_changed && (
                     <p className="mt-3 rounded-xl bg-amber-50 px-3 py-1.5 text-xs text-amber-900">

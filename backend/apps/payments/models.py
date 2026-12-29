@@ -36,14 +36,44 @@ class Payment(models.Model):
         return f"Payment {self.razorpay_order_id} ({self.status})"
 
 
+class WebhookStatus(models.TextChoices):
+    PENDING = "pending", "Pending"
+    PROCESSED = "processed", "Processed"
+    FAILED = "failed", "Failed"
+
+
 class WebhookEvent(models.Model):
-    """Deduplication log keyed by unique x-razorpay-event-id (P3)."""
+    """Durable webhook inbox keyed by unique x-razorpay-event-id (P3)."""
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     event_id = models.CharField(max_length=128, unique=True)
     event_type = models.CharField(max_length=64)
     payload = models.JSONField(default=dict)
+    payload_sha256 = models.CharField(max_length=64, blank=True)
+    status = models.CharField(
+        max_length=16, choices=WebhookStatus.choices, default=WebhookStatus.PENDING
+    )
+    attempts = models.PositiveIntegerField(default=1)
+    last_error = models.TextField(blank=True)
     processed_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self) -> str:
-        return f"{self.event_type}:{self.event_id}"
+        return f"{self.event_type}:{self.event_id} ({self.status})"
+
+
+class PaymentAttempt(models.Model):
+    """Individual gateway payment attempts against an order-level Payment record."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    payment = models.ForeignKey(Payment, on_delete=models.CASCADE, related_name="attempts")
+    provider_payment_id = models.CharField(max_length=128, blank=True, db_index=True)
+    status = models.CharField(max_length=20, choices=PaymentStatus.choices)
+    error_code = models.CharField(max_length=64, blank=True)
+    signature_verified_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return f"Attempt {self.provider_payment_id or self.id} ({self.status})"

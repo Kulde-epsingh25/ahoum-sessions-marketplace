@@ -14,9 +14,20 @@ from apps.catalog.models import Session, SessionStatus
 from apps.jobs.models import OutboxJob
 from config.exceptions import AppError
 
-from .models import ACTIVE_BOOKING_STATUSES, Booking, BookingStatus
+from .models import ACTIVE_BOOKING_STATUSES, Booking, BookingStatus, BookingStatusHistory
 
 logger = logging.getLogger(__name__)
+
+
+def _record_transition(booking: Booking, from_status: str, to_status: str, reason: str = "") -> None:
+    if from_status == to_status:
+        return
+    BookingStatusHistory.objects.create(
+        booking=booking,
+        from_status=from_status,
+        to_status=to_status,
+        reason=reason,
+    )
 
 
 def expire_stale_holds(session: Session) -> int:
@@ -131,6 +142,7 @@ def reserve(user: User, session_id, idempotency_key: str) -> tuple[Booking, bool
 
     session.seats_taken += 1
     session.save(update_fields=["seats_taken", "updated_at"])
+    _record_transition(booking, "", booking.status, reason="reserve")
 
     if is_paid and hold_until:
         OutboxJob.objects.create(
@@ -166,9 +178,11 @@ def confirm_booking(booking_id) -> Booking:
             expire_stale_holds(session)
             booking.refresh_from_db()
         else:
+            prev = booking.status
             booking.status = BookingStatus.CONFIRMED
             booking.hold_expires_at = None
             booking.save(update_fields=["status", "hold_expires_at", "updated_at"])
+            _record_transition(booking, prev, booking.status, reason="payment_captured")
             logger.info("Confirmed held booking %s", booking.id)
             return booking
 
@@ -180,10 +194,12 @@ def confirm_booking(booking_id) -> Booking:
             booking.save(update_fields=["status", "hold_expires_at", "updated_at"])
             session.seats_taken += 1
             session.save(update_fields=["seats_taken", "updated_at"])
+            _record_transition(booking, BookingStatus.EXPIRED, booking.status, reason="late_payment_reclaimed")
             logger.info("Recovered expired booking %s on late payment", booking.id)
         else:
             booking.status = BookingStatus.REFUND_PENDING
             booking.save(update_fields=["status", "updated_at"])
+            _record_transition(booking, BookingStatus.EXPIRED, booking.status, reason="late_payment_full_refund")
             OutboxJob.objects.create(
                 kind="process_refund",
                 payload={"booking_id": str(booking.id), "owner_id": str(booking.user_id)},
@@ -210,6 +226,7 @@ def cancel_booking(user: User, booking_id) -> Booking:
         raise AppError("Expired booking cannot be cancelled.", code="INVALID_STATE", status_code=409)
 
     now = timezone.now()
+    prev_status = booking.status
     was_holding_seat = booking.status in ACTIVE_BOOKING_STATUSES
 
     if booking.status == BookingStatus.CONFIRMED and booking.price_paise > 0:
@@ -228,6 +245,7 @@ def cancel_booking(user: User, booking_id) -> Booking:
 
     booking.hold_expires_at = None
     booking.save(update_fields=["status", "hold_expires_at", "updated_at"])
+    _record_transition(booking, prev_status, booking.status, reason="user_cancelled")
 
     if was_holding_seat and session.status != SessionStatus.CANCELLED:
         session.seats_taken = max(0, session.seats_taken - 1)

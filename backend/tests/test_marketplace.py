@@ -439,3 +439,51 @@ def test_discovery_filters_nearby_similar_and_waitlist():
     wl = c2.post(f"/api/sessions/{s1.id}/waitlist")
     assert wl.status_code == 201
     assert c2.get("/api/me/waitlist").json()[0]["session_id"] == str(s1.id)
+
+
+@pytest.mark.django_db
+@override_settings(RAZORPAY_WEBHOOK_SECRET="whsec_audit_test")
+def test_readiness_audit_history_payment_attempt_and_requeue():
+    from django.core.management import call_command
+
+    from apps.bookings.models import BookingStatusHistory
+    from apps.payments.models import PaymentAttempt, WebhookEvent, WebhookStatus
+
+    anon = APIClient()
+    ready = anon.get("/api/ready/")
+    assert ready.status_code == 200
+    assert ready.json()["status"] == "ready"
+    assert ready.json()["database"] == "up"
+    assert ready.json()["cache"] == "up"
+
+    # BookingStatusHistory + PaymentAttempt + WebhookEvent inbox status
+    creator = User.objects.create_user(email="aud_c@example.com", role=UserRole.CREATOR)
+    u = User.objects.create_user(email="aud_u@example.com")
+    s = _make_session(creator, price_paise=40000, capacity=2)
+    booking, _ = reserve(u, s.id, "aud-idem-1")
+    payment = Payment.objects.create(booking=booking, razorpay_order_id="order_aud_1", amount_paise=40000)
+
+    body = json.dumps({
+        "event": "payment.captured",
+        "payload": {"payment": {"entity": {"id": "pay_aud_1", "order_id": "order_aud_1", "amount": 40000, "currency": "INR"}}},
+    }).encode("utf-8")
+    sig = hmac.new(b"whsec_audit_test", body, hashlib.sha256).hexdigest()
+    assert handle_razorpay_webhook(body, sig, "evt_aud_1") == "processed"
+
+    ev = WebhookEvent.objects.get(event_id="evt_aud_1")
+    assert ev.status == WebhookStatus.PROCESSED
+    assert len(ev.payload_sha256) == 64
+    assert PaymentAttempt.objects.filter(payment=payment, status=PaymentStatus.CAPTURED).exists()
+    assert BookingStatusHistory.objects.filter(booking=booking, to_status=BookingStatus.CONFIRMED).exists()
+
+    # requeue_dead_letters resets dead-lettered job cleanly
+    dead = OutboxJob.objects.create(
+        kind="process_refund",
+        payload={},
+        attempts=5,
+        dead_lettered_at=timezone.now(),
+    )
+    call_command("requeue_dead_letters", "--kind", "process_refund")
+    dead.refresh_from_db()
+    assert dead.dead_lettered_at is None
+    assert dead.attempts == 0

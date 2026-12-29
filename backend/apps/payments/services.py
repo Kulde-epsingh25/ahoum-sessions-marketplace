@@ -15,13 +15,14 @@ import logging
 import razorpay
 from django.conf import settings
 from django.db import IntegrityError, transaction
+from django.utils import timezone
 
 from apps.bookings.models import Booking, BookingStatus
 from apps.bookings.services import confirm_booking
 from apps.catalog.models import Session
 from config.exceptions import AppError
 
-from .models import Payment, PaymentStatus, WebhookEvent
+from .models import Payment, PaymentAttempt, PaymentStatus, WebhookEvent, WebhookStatus
 
 logger = logging.getLogger(__name__)
 
@@ -125,6 +126,12 @@ def verify_checkout_payment(
             payment.razorpay_payment_id = payment_id
             payment.status = PaymentStatus.CAPTURED
             payment.save(update_fields=["razorpay_payment_id", "status", "updated_at"])
+        PaymentAttempt.objects.create(
+            payment=payment,
+            provider_payment_id=payment_id,
+            status=PaymentStatus.CAPTURED,
+            signature_verified_at=timezone.now(),
+        )
         return confirm_booking(payment.booking_id)
 
 
@@ -164,9 +171,17 @@ def handle_razorpay_webhook(raw_body: bytes, signature: str, event_id: str) -> s
     payload = json.loads(raw_body.decode("utf-8"))
     event_type = str(payload.get("event", "unknown"))
 
+    payload_hash = hashlib.sha256(raw_body).hexdigest()
+
     with transaction.atomic():
         try:
-            WebhookEvent.objects.create(event_id=event_id, event_type=event_type, payload=payload)
+            event = WebhookEvent.objects.create(
+                event_id=event_id,
+                event_type=event_type,
+                payload=payload,
+                payload_sha256=payload_hash,
+                status=WebhookStatus.PENDING,
+            )
         except IntegrityError:
             logger.info("Duplicate webhook event_id=%s ignored", event_id)
             return "duplicate"
@@ -180,9 +195,13 @@ def handle_razorpay_webhook(raw_body: bytes, signature: str, event_id: str) -> s
             order_id = entity.get("id")
             payment_id = payload.get("payload", {}).get("payment", {}).get("entity", {}).get("id")
         else:
+            event.status = WebhookStatus.PROCESSED
+            event.save(update_fields=["status"])
             return "processed"
 
         if not order_id:
+            event.status = WebhookStatus.PROCESSED
+            event.save(update_fields=["status"])
             return "processed"
 
         # Read IDs first so we can acquire locks in strict Session -> Booking -> Payment order
@@ -192,6 +211,8 @@ def handle_razorpay_webhook(raw_body: bytes, signature: str, event_id: str) -> s
             .first()
         )
         if not ref:
+            event.status = WebhookStatus.PROCESSED
+            event.save(update_fields=["status"])
             return "processed"
 
         Session.objects.select_for_update(of=("self",)).get(pk=ref.booking.session_id)
@@ -205,6 +226,12 @@ def handle_razorpay_webhook(raw_body: bytes, signature: str, event_id: str) -> s
                     payment.razorpay_payment_id = payment_id
                 payment.status = PaymentStatus.AUTHORIZED
                 payment.save(update_fields=["razorpay_payment_id", "status", "updated_at"])
+                PaymentAttempt.objects.create(
+                    payment=payment,
+                    provider_payment_id=payment_id or "",
+                    status=PaymentStatus.AUTHORIZED,
+                    signature_verified_at=timezone.now(),
+                )
         elif event_type in ("payment.captured", "order.paid"):
             if _payment_matches_entity(payment, entity):
                 if payment.status not in (
@@ -215,12 +242,28 @@ def handle_razorpay_webhook(raw_body: bytes, signature: str, event_id: str) -> s
                     payment.razorpay_payment_id = payment_id or payment.razorpay_payment_id
                     payment.status = PaymentStatus.CAPTURED
                     payment.save(update_fields=["razorpay_payment_id", "status", "updated_at"])
+                PaymentAttempt.objects.create(
+                    payment=payment,
+                    provider_payment_id=payment_id or "",
+                    status=PaymentStatus.CAPTURED,
+                    signature_verified_at=timezone.now(),
+                )
                 confirm_booking(payment.booking_id)
         elif event_type == "payment.failed":
+            PaymentAttempt.objects.create(
+                payment=payment,
+                provider_payment_id=payment_id or "",
+                status=PaymentStatus.FAILED,
+                error_code=str(entity.get("error_code") or ""),
+                signature_verified_at=timezone.now(),
+            )
             # Late failed event NEVER undoes an authorized, captured, or refunded payment (P3).
             if payment.status == PaymentStatus.CREATED:
                 payment.status = PaymentStatus.FAILED
                 payment.save(update_fields=["status", "updated_at"])
+
+        event.status = WebhookStatus.PROCESSED
+        event.save(update_fields=["status"])
 
     return "processed"
 
