@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from django.db.models import Q
 from rest_framework import generics, status
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -14,6 +13,7 @@ from apps.bookings.serializers import CreatorBookingRowSerializer
 from config.exceptions import AppError
 
 from .models import Session, SessionStatus
+from .search import search_published_sessions
 from .serializers import CreatorSessionSerializer, PublicSessionSerializer
 from .services import (
     cancel_creator_session,
@@ -38,7 +38,7 @@ class PublicSessionListView(generics.ListAPIView):
         )
         q = self.request.query_params.get("q", "").strip()
         if q:
-            qs = qs.filter(Q(title__icontains=q) | Q(description__icontains=q))
+            qs = search_published_sessions(qs, q)
         return qs
 
 

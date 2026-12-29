@@ -207,3 +207,60 @@ def test_upload_validation_rejects_bad_bytes():
     good = SimpleUploadedFile("ok.png", buf.getvalue(), content_type="image/png")
     data, mime, ext = validate_and_reencode_image(good)
     assert mime == "image/png" and ext == "png" and len(data) > 0
+
+
+@pytest.mark.django_db
+def test_hybrid_search_fuzzy_and_ranked():
+    creator = User.objects.create_user(
+        email="ananya@example.com", name="Ananya Sharma", role=UserRole.CREATOR
+    )
+    now = timezone.now()
+    breath = Session.objects.create(
+        creator=creator,
+        title="Morning Breathwork & Pranayama",
+        description="Guided nasal breathing for calm focus.",
+        starts_at=now + timedelta(hours=72),
+        ends_at=now + timedelta(hours=73),
+        capacity=10,
+        status=SessionStatus.PUBLISHED,
+    )
+    sound = Session.objects.create(
+        creator=creator,
+        title="Sound Bath & Deep Rest",
+        description="Crystal bowls and gentle stillness.",
+        starts_at=now + timedelta(hours=24),
+        ends_at=now + timedelta(hours=25),
+        capacity=10,
+        status=SessionStatus.PUBLISHED,
+    )
+    Session.objects.create(
+        creator=creator,
+        title="Evening Gratitude Journaling",
+        description="Quiet reflection prompts.",
+        starts_at=now + timedelta(hours=48),
+        ends_at=now + timedelta(hours=49),
+        capacity=10,
+        status=SessionStatus.PUBLISHED,
+    )
+
+    anon = APIClient()
+
+    # Typo / near-word matches "Morning Breathwork & Pranayama"
+    r1 = anon.get("/api/sessions", {"q": "brethwrk"})
+    assert r1.status_code == 200
+    assert r1.json()["results"][0]["id"] == str(breath.id)
+
+    # Multi-word typo matches "Sound Bath & Deep Rest" first
+    r2 = anon.get("/api/sessions", {"q": "sond bth"})
+    assert r2.status_code == 200
+    assert r2.json()["results"][0]["id"] == str(sound.id)
+
+    # Prefix / stem match
+    r3 = anon.get("/api/sessions", {"q": "pranyama"})
+    assert r3.status_code == 200
+    assert r3.json()["results"][0]["id"] == str(breath.id)
+
+    # Unrelated query returns no results
+    r4 = anon.get("/api/sessions", {"q": "zzzzquantum"})
+    assert r4.status_code == 200
+    assert r4.json()["count"] == 0

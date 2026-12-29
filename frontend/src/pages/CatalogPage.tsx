@@ -112,7 +112,9 @@ export function CatalogPage() {
                 onChange={(e) => setSortBy(e.target.value as SortKey)}
                 className="rounded-full border border-sand-300 bg-white px-3.5 py-2 text-xs font-medium text-charcoal outline-none focus:border-sage-600"
               >
-                <option value="soonest">Sort: Soonest</option>
+                <option value="soonest">
+                  {debouncedSearch ? "Sort: Best match" : "Sort: Soonest"}
+                </option>
                 <option value="price_asc">Price: Low to High</option>
                 <option value="seats_desc">Availability: Most Seats</option>
               </select>
