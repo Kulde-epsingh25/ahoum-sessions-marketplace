@@ -6,56 +6,35 @@ interface BrandLogoProps {
   className?: string;
 }
 
-/** Minimalist open-lotus / rising-sun SVG mark + AHOUM SESSIONS wordmark. */
+/**
+ * Refined abstract Ahoum symbol: open circle + horizon + rising sun breath arc.
+ * Reuses semantic brand colors so light/dark variants stay consistent.
+ */
 export function BrandLogo({ variant = "dark", compact = false, className }: BrandLogoProps) {
-  const stroke = variant === "light" ? "#FAF7F1" : "#414B3A";
+  const stroke = variant === "light" ? "#FAF7F1" : "#3E493A";
+  const accent = variant === "light" ? "#B8C5B3" : "#A87358";
   const textPrimary = variant === "light" ? "text-cream" : "text-ink";
-  const textSub = variant === "light" ? "text-sage-200" : "text-stone-500";
+  const textSub = variant === "light" ? "text-mist" : "text-stone-500";
 
   return (
     <span className={cn("inline-flex items-center gap-2.5", className)}>
       <svg
-        viewBox="0 0 44 36"
-        className={cn(compact ? "h-7 w-8" : "h-8 w-10", "shrink-0")}
+        viewBox="0 0 36 36"
+        className={cn(compact ? "h-7 w-7" : "h-8 w-8", "shrink-0")}
         fill="none"
         aria-hidden="true"
       >
+        {/* Open circle representing breath & continuity */}
         <path
-          d="M22 4c-3.8 5.2-4.2 12.6 0 21 4.2-8.4 3.8-15.8 0-21Z"
+          d="M27.6 11.4A12.5 12.5 0 1 0 30.5 19"
           stroke={stroke}
-          strokeWidth="1.65"
+          strokeWidth="1.6"
           strokeLinecap="round"
-          strokeLinejoin="round"
         />
-        <path
-          d="M22 25c-5.8-1.4-10.2-5.4-11.8-12.2 5.4.5 9.6 4.2 11.8 12.2Z"
-          stroke={stroke}
-          strokeWidth="1.65"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <path
-          d="M22 25c5.8-1.4 10.2-5.4 11.8-12.2-5.4.5-9.6 4.2-11.8 12.2Z"
-          stroke={stroke}
-          strokeWidth="1.65"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <path
-          d="M22 25c-7.4-.2-13.2-2.2-17.2-6.5 4.6-1.2 9.4-.1 14 3.8"
-          stroke={stroke}
-          strokeWidth="1.45"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <path
-          d="M22 25c7.4-.2 13.2-2.2 17.2-6.5-4.6-1.2-9.4-.1-14 3.8"
-          stroke={stroke}
-          strokeWidth="1.45"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <path d="M11 30h22" stroke={stroke} strokeWidth="1.45" strokeLinecap="round" />
+        {/* Rising sun / inner stillness dot */}
+        <circle cx="18" cy="18.5" r="3.4" stroke={accent} strokeWidth="1.5" />
+        {/* Horizon line */}
+        <path d="M9.5 23.5h17" stroke={stroke} strokeWidth="1.4" strokeLinecap="round" />
       </svg>
       {!compact && (
         <span className="flex flex-col leading-none">

@@ -1,4 +1,5 @@
 import type { SessionItem } from "../api/types";
+import { BRAND_IMAGES } from "./images";
 
 export const CATEGORY_OPTIONS = [
   "All",
@@ -10,8 +11,16 @@ export const CATEGORY_OPTIONS = [
 
 export type CategoryFilter = (typeof CATEGORY_OPTIONS)[number];
 
-/** Infer a gentle display category from session title/description until backend Category model lands. */
-export function inferSessionCategory(session: Pick<SessionItem, "title" | "description">): Exclude<CategoryFilter, "All"> {
+/** Resolve a display category from authoritative backend category_name first, falling back to title/description. */
+export function inferSessionCategory(
+  session: Pick<SessionItem, "title" | "description" | "category_name">
+): Exclude<CategoryFilter, "All"> {
+  if (session.category_name) {
+    const match = CATEGORY_OPTIONS.find(
+      (c) => c !== "All" && c.toLowerCase() === session.category_name?.toLowerCase()
+    );
+    if (match && match !== "All") return match;
+  }
   const text = `${session.title} ${session.description}`.toLowerCase();
   if (text.includes("sound") || text.includes("bowl") || text.includes("rest")) return "Sound Healing";
   if (text.includes("breath") || text.includes("pranayama")) return "Breathwork";
@@ -19,18 +28,11 @@ export function inferSessionCategory(session: Pick<SessionItem, "title" | "descr
   return "Meditation";
 }
 
-/** Pick backend MinIO image URL if uploaded, otherwise a cohesive local editorial cover. */
-export function getSessionCoverUrl(session: Pick<SessionItem, "title" | "description" | "image_url">): string {
+/** Return uploaded MinIO image_url when present, otherwise the verified local editorial cover photo. */
+export function getSessionCoverUrl(
+  session: Pick<SessionItem, "title" | "description" | "image_url" | "category_name">
+): string {
   if (session.image_url) return session.image_url;
   const cat = inferSessionCategory(session);
-  switch (cat) {
-    case "Breathwork":
-      return "/images/session-breathwork.png";
-    case "Sound Healing":
-      return "/images/session-soundbath.png";
-    case "Journaling":
-      return "/images/session-journaling.png";
-    default:
-      return "/images/hero-sanctuary.png";
-  }
+  return BRAND_IMAGES.categories[cat] || BRAND_IMAGES.categories.Meditation;
 }

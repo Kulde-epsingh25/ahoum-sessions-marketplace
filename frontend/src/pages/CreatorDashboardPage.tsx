@@ -27,16 +27,24 @@ import { StatusBadge } from "../components/StatusBadge";
 import { Button } from "../components/ui/button";
 import { Skeleton } from "../components/ui/skeleton";
 
-const sessionSchema = z.object({
-  title: z.string().trim().min(3, "Title must be at least 3 characters").max(160),
-  description: z.string().trim().max(2000).optional(),
-  session_format: z.enum(["remote", "in_person", "hybrid"]),
-  starts_at: z.string().min(1, "Start time is required"),
-  ends_at: z.string().min(1, "End time is required"),
-  capacity: z.number().int().min(1, "At least 1 seat"),
-  price_rupees: z.number().min(0, "Price cannot be negative"),
-  meeting_link: z.string().url("Enter a valid URL").or(z.literal("")),
-});
+const sessionSchema = z
+  .object({
+    title: z.string().trim().min(3, "Title must be at least 3 characters").max(160),
+    description: z.string().trim().max(2000).optional(),
+    session_format: z.enum(["remote", "in_person", "hybrid"]),
+    starts_at: z.string().min(1, "Start time is required"),
+    ends_at: z.string().min(1, "End time is required"),
+    capacity: z.number().int().min(1, "At least 1 seat"),
+    price_rupees: z.number().min(0, "Price cannot be negative"),
+    meeting_link: z.string().url("Enter a valid URL").or(z.literal("")),
+  })
+  .refine(
+    (data) => {
+      if (!data.starts_at || !data.ends_at) return true;
+      return new Date(data.ends_at).getTime() > new Date(data.starts_at).getTime();
+    },
+    { message: "End time must be after start time", path: ["ends_at"] }
+  );
 type SessionForm = z.infer<typeof sessionSchema>;
 
 export function CreatorDashboardPage() {
@@ -59,7 +67,7 @@ export function CreatorDashboardPage() {
       ends_at: "",
       capacity: 12,
       price_rupees: 0,
-      meeting_link: "https://meet.jit.si/ahoum-session",
+      meeting_link: "",
     },
   });
 
@@ -177,8 +185,8 @@ export function CreatorDashboardPage() {
         {[
           { label: "Total Sessions", value: kpis.total, icon: Layers },
           { label: "Published", value: kpis.published, icon: Calendar },
-          { label: "Seats Booked", value: kpis.bookedSeats, icon: Users },
-          { label: "Est. Revenue", value: `₹${kpis.estRevenue.toFixed(0)}`, icon: IndianRupee },
+          { label: "Seats Held/Booked", value: kpis.bookedSeats, icon: Users },
+          { label: "Projected Value*", value: `₹${kpis.estRevenue.toFixed(0)}`, icon: IndianRupee },
         ].map(({ label, value, icon: Icon }) => (
           <div
             key={label}
@@ -192,6 +200,11 @@ export function CreatorDashboardPage() {
           </div>
         ))}
       </div>
+
+      <p className="-mt-4 text-[11px] text-stone-500">
+        *Projected value reflects <code>seats_taken × price</code> across held and confirmed bookings,
+        not settled payouts.
+      </p>
 
       {/* Seat Occupancy Chart */}
       {chartData.length > 0 && (

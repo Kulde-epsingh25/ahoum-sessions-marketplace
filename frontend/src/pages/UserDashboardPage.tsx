@@ -132,21 +132,15 @@ export function UserDashboardPage() {
         </p>
       </div>
 
-      {/* Stat Strip matching brand reference */}
-      <div className="grid grid-cols-3 gap-4">
-        {[
-          { label: "Active", value: tab === "active" ? bookings?.length ?? "—" : "—" },
-          { label: "Past", value: tab === "past" ? bookings?.length ?? "—" : "—" },
-          { label: "Role", value: user.role === "creator" ? "Creator" : "Member" },
-        ].map((stat) => (
-          <div
-            key={stat.label}
-            className="rounded-2xl border border-linen bg-white px-5 py-4 shadow-soft"
-          >
-            <div className="font-serif text-2xl font-semibold text-forest">{stat.value}</div>
-            <div className="text-xs text-stone-500">{stat.label}</div>
-          </div>
-        ))}
+      {/* Truthful Tab Summary (no placeholder dashes) */}
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="inline-flex items-center rounded-full border border-linen bg-white px-4 py-1.5 text-xs font-medium text-ink shadow-sm">
+          {tab === "active" ? "Active bookings" : "Past bookings"}:{" "}
+          <strong className="ml-1.5 text-forest">{bookings?.length ?? 0}</strong>
+        </span>
+        <span className="inline-flex items-center rounded-full border border-linen bg-ivory px-4 py-1.5 text-xs font-medium capitalize text-olive">
+          Account role: {user.role}
+        </span>
       </div>
 
       <div className="grid grid-cols-1 gap-7 lg:grid-cols-12">

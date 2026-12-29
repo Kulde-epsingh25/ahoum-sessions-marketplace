@@ -18,18 +18,25 @@ export function NotificationBell() {
   const ref = useRef<HTMLDivElement>(null);
   const qc = useQueryClient();
 
-  const { data: items } = useQuery({
+  const { data: items, isLoading, isError, refetch } = useQuery({
     queryKey: ["notifications"],
     queryFn: ({ signal }) => apiFetch<NotificationItem[]>("/api/me/notifications", { signal }),
     refetchInterval: 60_000,
   });
 
   useEffect(() => {
-    const close = (e: MouseEvent) => {
+    const onMouseDown = (e: MouseEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     };
-    document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onMouseDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onMouseDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
   }, []);
 
   const unread = (items || []).filter((n) => !n.read_at).length;
@@ -42,9 +49,12 @@ export function NotificationBell() {
   return (
     <div className="relative" ref={ref}>
       <button
+        type="button"
         onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        aria-haspopup="menu"
         aria-label={`Notifications (${unread} unread)`}
-        className="relative flex h-9 w-9 items-center justify-center rounded-full border border-sand-200 bg-white text-stone-600 shadow-sm transition-smooth hover:border-sage-400 hover:text-charcoal"
+        className="relative flex h-9 w-9 items-center justify-center rounded-full border border-linen bg-white text-stone-600 shadow-sm transition-smooth hover:border-sage-400 hover:text-ink"
       >
         <Bell className="h-4 w-4" />
         {unread > 0 && (
@@ -55,13 +65,31 @@ export function NotificationBell() {
       </button>
 
       {open && (
-        <div className="absolute right-0 mt-2 w-80 overflow-hidden rounded-2xl border border-sand-200 bg-white shadow-lift">
-          <div className="flex items-center justify-between border-b border-sand-100 px-4 py-2.5">
-            <span className="font-serif text-sm text-charcoal">Notifications</span>
+        <div
+          role="menu"
+          className="absolute right-0 mt-2 w-80 overflow-hidden rounded-2xl border border-linen bg-white shadow-lift"
+        >
+          <div className="flex items-center justify-between border-b border-ivory px-4 py-2.5">
+            <span className="font-serif text-sm font-medium text-ink">Notifications</span>
             <span className="text-[11px] text-stone-500">{unread} unread</span>
           </div>
-          <div className="max-h-80 divide-y divide-sand-100 overflow-y-auto">
-            {!items?.length ? (
+          <div className="max-h-80 divide-y divide-ivory overflow-y-auto">
+            {isLoading ? (
+              <div className="px-4 py-6 text-center text-xs text-stone-500">
+                Loading notifications…
+              </div>
+            ) : isError ? (
+              <div className="flex items-center justify-between px-4 py-4 text-xs text-rose-700">
+                <span>Could not load notifications.</span>
+                <button
+                  type="button"
+                  onClick={() => refetch()}
+                  className="font-semibold underline"
+                >
+                  Retry
+                </button>
+              </div>
+            ) : !items?.length ? (
               <div className="px-4 py-8 text-center text-xs text-stone-500">
                 You're all caught up.
               </div>
@@ -69,15 +97,16 @@ export function NotificationBell() {
               items.map((n) => (
                 <div
                   key={n.id}
-                  className={cn("px-4 py-3 text-xs", !n.read_at && "bg-sage-50/50")}
+                  className={cn("px-4 py-3 text-xs", !n.read_at && "bg-sage-50/60")}
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <span className="font-semibold text-charcoal">{n.title}</span>
+                    <span className="font-semibold text-ink">{n.title}</span>
                     {!n.read_at && (
                       <button
+                        type="button"
                         onClick={() => markRead(n.id)}
-                        title="Mark as read"
-                        className="shrink-0 rounded-full p-1 text-sage-700 hover:bg-sage-100"
+                        aria-label={`Mark "${n.title}" as read`}
+                        className="shrink-0 rounded-full p-1 text-forest hover:bg-sage-100"
                       >
                         <Check className="h-3.5 w-3.5" />
                       </button>

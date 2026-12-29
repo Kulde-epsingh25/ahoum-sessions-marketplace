@@ -43,13 +43,6 @@ const CATEGORY_CARDS: { label: CategoryFilter; display: string; icon: typeof Win
   { label: "All", display: "All Sessions", icon: Compass },
 ];
 
-const INTENTIONS = [
-  { label: "Feel calmer", query: "breathwork", desc: "Slow the nervous system with guided breath." },
-  { label: "Deep rest", query: "sound", desc: "Unwind with restorative sound immersion." },
-  { label: "Clearer mind", query: "meditation", desc: "Build a steady daily stillness habit." },
-  { label: "Reflect inward", query: "journaling", desc: "Put thoughts on paper with gentle prompts." },
-];
-
 export function CatalogPage() {
   const [params, setParams] = useSearchParams();
   const initialQ = params.get("q") || "";
@@ -437,86 +430,7 @@ export function CatalogPage() {
         )}
       </section>
 
-      {/* Explore by Intention */}
-      <section className="space-y-5">
-        <div>
-          <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-olive">
-            Explore by Intention
-          </span>
-          <h2 className="mt-1 font-serif text-3xl text-ink">
-            Practices that meet you where you are
-          </h2>
-        </div>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {INTENTIONS.map((item) => (
-            <button
-              key={item.label}
-              type="button"
-              onClick={() => {
-                setRawSearch(item.query);
-                setDebouncedSearch(item.query);
-                setCategory("All");
-                document.getElementById("sessions")?.scrollIntoView({ behavior: "smooth" });
-              }}
-              className="group rounded-2xl border border-linen bg-ivory/70 p-5 text-left transition-smooth hover:border-sage-400 hover:bg-white hover:shadow-soft"
-            >
-              <div className="font-serif text-xl text-ink group-hover:text-forest">
-                {item.label}
-              </div>
-              <p className="mt-1.5 text-xs leading-relaxed text-stone-600">{item.desc}</p>
-              <span className="mt-3 inline-flex items-center gap-1 text-[11px] font-semibold text-olive">
-                Browse sessions <ArrowRight className="h-3 w-3" />
-              </span>
-            </button>
-          ))}
-        </div>
-      </section>
-
-      {/* More Than a Marketplace / How Ahoum Works */}
-      <section
-        id="how-it-works"
-        className="scroll-mt-20 grid grid-cols-1 gap-6 rounded-[1.75rem] border border-linen bg-ivory p-7 sm:p-10 lg:grid-cols-12"
-      >
-        <div className="lg:col-span-5">
-          <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-olive">
-            How Ahoum Works
-          </span>
-          <h2 className="mt-2 font-serif text-3xl leading-tight text-ink sm:text-4xl">
-            More than a <em className="italic text-forest">marketplace</em>
-          </h2>
-          <p className="mt-3 text-sm leading-relaxed text-stone-600">
-            A quiet, trustworthy space where practitioners share live experiences without noise —
-            protected by atomic seat reservations and private meeting links.
-          </p>
-        </div>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 lg:col-span-7">
-          {[
-            {
-              step: "01",
-              title: "Choose your practice",
-              text: "Search by keyword, intention, category, or format in seconds.",
-            },
-            {
-              step: "02",
-              title: "Reserve safely",
-              text: "Seats are held atomically in PostgreSQL with transparent cancellation terms.",
-            },
-            {
-              step: "03",
-              title: "Join privately",
-              text: "Confirmed guests unlock the live meeting link and .ics calendar invite.",
-            },
-          ].map((card) => (
-            <div key={card.step} className="rounded-2xl border border-linen bg-white p-5">
-              <div className="font-serif text-2xl text-terracotta-500">{card.step}</div>
-              <div className="mt-2 font-serif text-lg text-ink">{card.title}</div>
-              <p className="mt-1.5 text-xs leading-relaxed text-stone-600">{card.text}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Interactive Life Domains */}
+      {/* Interactive Life Domains (replaces duplicate Explore by Intention strip) */}
       <InteractiveDomainsSection
         onSelectQuery={(q) => {
           setRawSearch(q);
@@ -526,8 +440,10 @@ export function CatalogPage() {
         }}
       />
 
-      {/* Journey Timeline */}
-      <JourneyTimelineSection />
+      {/* Journey Timeline (anchor for #how-it-works) */}
+      <div id="how-it-works" className="scroll-mt-20">
+        <JourneyTimelineSection />
+      </div>
 
       {/* Why Choose Ahoum? Deep Forest Strip */}
       <section className="overflow-hidden rounded-[1.75rem] bg-forest px-6 py-8 text-cream shadow-soft sm:px-10">
