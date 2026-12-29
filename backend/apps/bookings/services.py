@@ -249,6 +249,14 @@ def confirm_booking(booking_id) -> Booking:
                 reason="payment_captured",
                 clear_hold=True,
             )
+            from apps.notifications.services import notify_user
+
+            notify_user(
+                booking.user_id,
+                "booking_confirmed",
+                f"Booking confirmed: {session.title}",
+                "Your seat is confirmed and your private meeting link is now unlocked.",
+            )
             logger.info("Confirmed held booking %s", booking.id)
             return booking
 

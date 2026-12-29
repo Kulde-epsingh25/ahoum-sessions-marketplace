@@ -590,3 +590,10 @@ def test_async_webhook_inbox_attempt_dedupe_and_claim_token():
     # Ops commands execute cleanly
     call_command("reprocess_webhooks", "--dry-run")
     call_command("reconcile_payments")
+
+    # Notifications API returns session_cancelled notification and marks it read
+    uc = _auth_client(u)
+    notifs = uc.get("/api/me/notifications").json()
+    assert any(n["kind"] == "session_cancelled" for n in notifs)
+    nid = notifs[0]["id"]
+    assert uc.post(f"/api/me/notifications/{nid}/read").json()["read_at"] is not None

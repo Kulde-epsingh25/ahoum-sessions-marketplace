@@ -107,6 +107,7 @@ def cancel_creator_session(creator, session_id) -> Session:
         return session
 
     from apps.bookings.services import transition_booking
+    from apps.notifications.models import Notification
 
     session.status = SessionStatus.CANCELLED
     active_bookings = list(
@@ -132,6 +133,12 @@ def cancel_creator_session(creator, session_id) -> Session:
                 reason="creator_cancelled_session",
                 clear_hold=True,
             )
+        Notification.objects.create(
+            user_id=booking.user_id,
+            kind="session_cancelled",
+            title=f"Session cancelled: {session.title}",
+            body="The host cancelled this session. Eligible paid bookings will be refunded automatically.",
+        )
     session.seats_taken = 0
     session.save(update_fields=["status", "seats_taken", "updated_at"])
     return session
