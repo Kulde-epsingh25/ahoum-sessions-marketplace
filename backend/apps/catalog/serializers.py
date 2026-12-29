@@ -2,8 +2,20 @@
 
 from rest_framework import serializers
 
-from .models import Session
+from .models import Session, SessionCategory, SessionLocation
 from .storage import public_image_url
+
+
+class SessionCategorySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = SessionCategory
+        fields = ["id", "slug", "name", "description"]
+
+
+class SessionLocationSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = SessionLocation
+        fields = ["display_name", "city", "region", "country_code", "public_address", "latitude", "longitude"]
 
 
 class PublicSessionSerializer(serializers.ModelSerializer):
@@ -12,6 +24,10 @@ class PublicSessionSerializer(serializers.ModelSerializer):
     creator_name = serializers.CharField(source="creator.name", read_only=True)
     seats_available = serializers.IntegerField(read_only=True)
     image_url = serializers.SerializerMethodField()
+    category_slug = serializers.CharField(source="category.slug", read_only=True, default=None)
+    category_name = serializers.CharField(source="category.name", read_only=True, default=None)
+    tags = serializers.SlugRelatedField(many=True, read_only=True, slug_field="slug")
+    location = SessionLocationSerializer(read_only=True)
 
     class Meta:
         model = Session
@@ -21,6 +37,11 @@ class PublicSessionSerializer(serializers.ModelSerializer):
             "creator_name",
             "title",
             "description",
+            "category_slug",
+            "category_name",
+            "tags",
+            "session_format",
+            "location",
             "starts_at",
             "ends_at",
             "creator_tz",

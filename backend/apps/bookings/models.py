@@ -62,3 +62,39 @@ class Booking(models.Model):
 
     def __str__(self) -> str:
         return f"Booking {self.id} ({self.status})"
+
+
+class WaitlistStatus(models.TextChoices):
+    WAITING = "waiting", "Waiting"
+    NOTIFIED = "notified", "Notified"
+    CLAIMED = "claimed", "Claimed"
+    CANCELLED = "cancelled", "Cancelled"
+
+
+class WaitlistEntry(models.Model):
+    """User waiting for a freed seat on a full session."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    session = models.ForeignKey(
+        "catalog.Session", on_delete=models.CASCADE, related_name="waitlist_entries"
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="waitlist_entries"
+    )
+    status = models.CharField(
+        max_length=16, choices=WaitlistStatus.choices, default=WaitlistStatus.WAITING
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["created_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["session", "user"], name="uq_waitlist_session_user"),
+        ]
+        indexes = [
+            models.Index(fields=["session", "status", "created_at"], name="idx_waitlist_queue"),
+        ]
+
+    def __str__(self) -> str:
+        return f"Waitlist {self.user_id} -> {self.session_id} ({self.status})"

@@ -361,3 +361,81 @@ def test_outbox_dead_letter_and_reconcile_seats():
     call_command("reconcile_seats", "--fix")
     s.refresh_from_db()
     assert s.seats_taken == 1
+
+
+@pytest.mark.django_db
+def test_discovery_filters_nearby_similar_and_waitlist():
+    from apps.catalog.models import SessionCategory, SessionFormat, SessionLocation, SessionTag
+
+    creator = User.objects.create_user(email="disc@example.com", role=UserRole.CREATOR)
+    u1 = User.objects.create_user(email="du1@example.com")
+    u2 = User.objects.create_user(email="du2@example.com")
+
+    cat_breath = SessionCategory.objects.create(slug="breathwork", name="Breathwork")
+    cat_sound = SessionCategory.objects.create(slug="sound", name="Sound Healing")
+    tag_calm = SessionTag.objects.create(slug="calm", name="Calm")
+    now = timezone.now()
+
+    s1 = Session.objects.create(
+        creator=creator,
+        title="Morning Breathwork",
+        category=cat_breath,
+        session_format=SessionFormat.IN_PERSON,
+        starts_at=now + timedelta(hours=48),
+        ends_at=now + timedelta(hours=49),
+        capacity=1,
+        price_paise=0,
+        status=SessionStatus.PUBLISHED,
+    )
+    s1.tags.add(tag_calm)
+    SessionLocation.objects.create(session=s1, display_name="Delhi Studio", city="New Delhi", latitude=28.6139, longitude=77.2090)
+
+    s2 = Session.objects.create(
+        creator=creator,
+        title="Evening Breathwork Flow",
+        category=cat_breath,
+        session_format=SessionFormat.IN_PERSON,
+        starts_at=now + timedelta(hours=72),
+        ends_at=now + timedelta(hours=73),
+        capacity=5,
+        price_paise=20000,
+        status=SessionStatus.PUBLISHED,
+    )
+    s2.tags.add(tag_calm)
+    SessionLocation.objects.create(session=s2, display_name="Mumbai Studio", city="Mumbai", latitude=19.0760, longitude=72.8777)
+
+    s3 = Session.objects.create(
+        creator=creator,
+        title="Tibetan Sound Bath",
+        category=cat_sound,
+        session_format=SessionFormat.REMOTE,
+        starts_at=now + timedelta(hours=96),
+        ends_at=now + timedelta(hours=97),
+        capacity=5,
+        price_paise=50000,
+        status=SessionStatus.PUBLISHED,
+    )
+
+    anon = APIClient()
+
+    # Category & free filters
+    assert anon.get("/api/categories").status_code == 200
+    assert anon.get("/api/sessions", {"category": "breathwork", "free": "1"}).json()["count"] == 1
+
+    # Nearby filter (10km around New Delhi -> only s1)
+    nearby = anon.get("/api/sessions", {"lat": "28.61", "lng": "77.21", "radius_km": "10"}).json()
+    assert nearby["count"] == 1 and nearby["results"][0]["id"] == str(s1.id)
+
+    # Similar sessions: s2 shares category, tag, and format with s1 -> ranked above s3
+    sim = anon.get(f"/api/sessions/{s1.id}/similar").json()
+    assert len(sim) == 2
+    assert sim[0]["id"] == str(s2.id)
+    assert sim[1]["id"] == str(s3.id)
+
+    # Waitlist: rejected while seats available, accepted when full
+    c2 = _auth_client(u2)
+    assert c2.post(f"/api/sessions/{s1.id}/waitlist").status_code == 409
+    reserve(u1, s1.id, "wl-fill-1")
+    wl = c2.post(f"/api/sessions/{s1.id}/waitlist")
+    assert wl.status_code == 201
+    assert c2.get("/api/me/waitlist").json()[0]["session_id"] == str(s1.id)

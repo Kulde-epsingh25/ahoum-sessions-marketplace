@@ -27,6 +27,12 @@ export function SessionDetailPage() {
     enabled: Boolean(id) && !authLoading,
   });
 
+  const { data: similar } = useQuery({
+    queryKey: ["session-similar", id],
+    queryFn: ({ signal }) => apiFetch<SessionItem[]>(`/api/sessions/${id}/similar`, { signal }),
+    enabled: Boolean(id),
+  });
+
   if (authLoading || isLoading) {
     return (
       <div className="space-y-6">
@@ -77,6 +83,22 @@ export function SessionDetailPage() {
       );
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Could not complete booking.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleWaitlist = async () => {
+    if (!user) {
+      navigate("/auth/done");
+      return;
+    }
+    setBusy(true);
+    try {
+      await apiFetch(`/api/sessions/${session.id}/waitlist`, { method: "POST" });
+      toast.success("You're on the waitlist! We'll keep your spot queued.");
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Could not join waitlist.");
     } finally {
       setBusy(false);
     }
@@ -209,6 +231,10 @@ export function SessionDetailPage() {
                   View Booking ({session.user_booking_status})
                 </Button>
               </Link>
+            ) : isFull && !isCancelled && !isPast ? (
+              <Button className="w-full" size="lg" variant="secondary" disabled={busy} onClick={handleWaitlist}>
+                {busy ? "Joining waitlist…" : "Session Full — Join Waitlist"}
+              </Button>
             ) : (
               <Button
                 className="w-full"
@@ -230,6 +256,37 @@ export function SessionDetailPage() {
           </div>
         </aside>
       </div>
+
+      {/* Similar Sessions */}
+      {similar && similar.length > 0 && (
+        <section className="space-y-4 border-t border-sand-200 pt-8">
+          <h2 className="font-serif text-2xl text-charcoal">Similar sessions you may enjoy</h2>
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {similar.slice(0, 3).map((item) => (
+              <Link
+                key={item.id}
+                to={`/sessions/${item.id}`}
+                className="group overflow-hidden rounded-2xl border border-sand-200 bg-white shadow-soft transition-smooth hover:-translate-y-0.5 hover:border-sage-300 hover:shadow-lift"
+              >
+                <SessionCover session={item} className="h-32 w-full" />
+                <div className="p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <h3 className="font-serif text-lg leading-snug text-charcoal group-hover:text-sage-700">
+                      {item.title}
+                    </h3>
+                    <span className="shrink-0 text-xs font-semibold text-sage-700">
+                      {formatPrice(item.price_paise)}
+                    </span>
+                  </div>
+                  <div className="mt-1.5 text-xs text-stone-500">
+                    {formatLocalDateTime(item.starts_at)} · {item.seats_available} left
+                  </div>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

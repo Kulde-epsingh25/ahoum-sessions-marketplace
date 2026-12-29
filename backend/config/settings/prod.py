@@ -10,6 +10,9 @@ if not DEBUG and (
 ):
     raise RuntimeError("DJANGO_SECRET_KEY must be set to a strong value when DEBUG=False.")
 
+if not DEBUG and not REDIS_URL:  # noqa: F405
+    raise RuntimeError("REDIS_URL must be configured in production for shared rate-limiting and caching.")
+
 ALLOW_DEV_LOGIN = DEBUG and os.environ.get("ALLOW_DEV_LOGIN", "0") == "1"
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG

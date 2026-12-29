@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from django.db.models import F
+from django.utils.dateparse import parse_datetime
 from rest_framework import generics, status
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -12,9 +14,14 @@ from apps.bookings.models import Booking, BookingStatus
 from apps.bookings.serializers import CreatorBookingRowSerializer
 from config.exceptions import AppError
 
-from .models import Session, SessionStatus
+from .models import Session, SessionCategory, SessionStatus
+from .recommendations import filter_nearby_sessions, get_similar_sessions
 from .search import search_published_sessions
-from .serializers import CreatorSessionSerializer, PublicSessionSerializer
+from .serializers import (
+    CreatorSessionSerializer,
+    PublicSessionSerializer,
+    SessionCategorySerializer,
+)
 from .services import (
     cancel_creator_session,
     create_session_draft,
@@ -24,22 +31,96 @@ from .services import (
 from .storage import upload_public_image
 
 
+class PublicCategoryListView(generics.ListAPIView):
+    """Public list of session categories for discovery chips."""
+
+    permission_classes = [AllowAny]
+    serializer_class = SessionCategorySerializer
+    pagination_class = None
+    queryset = SessionCategory.objects.all()
+
+
 class PublicSessionListView(generics.ListAPIView):
-    """Public searchable catalog with stable (starts_at, id) ordering (P22)."""
+    """Public searchable & filterable catalog with stable (starts_at, id) ordering (P22)."""
 
     permission_classes = [AllowAny]
     serializer_class = PublicSessionSerializer
 
     def get_queryset(self):
         qs = (
-            Session.objects.select_related("creator")
+            Session.objects.select_related("creator", "category", "location")
+            .prefetch_related("tags")
             .filter(status=SessionStatus.PUBLISHED)
             .order_by("starts_at", "id")
         )
-        q = self.request.query_params.get("q", "").strip()
+        params = self.request.query_params
+        category = params.get("category", "").strip()
+        if category:
+            qs = qs.filter(category__slug=category)
+
+        tag = params.get("tag", "").strip()
+        if tag:
+            qs = qs.filter(tags__slug=tag)
+
+        fmt = params.get("format", "").strip()
+        if fmt:
+            qs = qs.filter(session_format=fmt)
+
+        if params.get("free") in ("1", "true", "True"):
+            qs = qs.filter(price_paise=0)
+
+        max_price = params.get("max_price_paise")
+        if max_price is not None and max_price.isdigit():
+            qs = qs.filter(price_paise__lte=int(max_price))
+
+        if params.get("available") in ("1", "true", "True"):
+            qs = qs.filter(seats_taken__lt=F("capacity"))
+
+        starts_after = parse_datetime(params.get("starts_after", "")) if params.get("starts_after") else None
+        if starts_after:
+            qs = qs.filter(starts_at__gte=starts_after)
+
+        starts_before = parse_datetime(params.get("starts_before", "")) if params.get("starts_before") else None
+        if starts_before:
+            qs = qs.filter(starts_at__lte=starts_before)
+
+        lat_s, lng_s = params.get("lat"), params.get("lng")
+        if lat_s and lng_s:
+            try:
+                lat, lng = float(lat_s), float(lng_s)
+                radius_km = min(200.0, max(0.5, float(params.get("radius_km", "25"))))
+                nearby_ids = [s.id for s, _ in filter_nearby_sessions(qs, lat, lng, radius_km)]
+                qs = qs.filter(id__in=nearby_ids)
+            except ValueError:
+                pass
+
+        q = params.get("q", "").strip()
         if q:
             qs = search_published_sessions(qs, q)
-        return qs
+        return qs.distinct()
+
+
+class SimilarSessionsView(APIView):
+    """Weighted content-based similar-session recommendations."""
+
+    permission_classes = [AllowAny]
+
+    def get(self, request, session_id):
+        target = (
+            Session.objects.select_related("category")
+            .prefetch_related("tags")
+            .filter(pk=session_id, status=SessionStatus.PUBLISHED)
+            .first()
+        )
+        if not target:
+            raise AppError("Session not found.", code="NOT_FOUND", status_code=404)
+        candidates = (
+            Session.objects.select_related("creator", "category", "location")
+            .prefetch_related("tags")
+            .filter(status=SessionStatus.PUBLISHED)
+        )
+        similar = get_similar_sessions(target, candidates, limit=4)
+        return Response(PublicSessionSerializer(similar, many=True).data)
 
 
 class PublicSessionDetailView(APIView):

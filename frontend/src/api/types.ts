@@ -13,6 +13,10 @@ export interface SessionItem {
   creator_name?: string;
   title: string;
   description: string;
+  category_slug?: string | null;
+  category_name?: string | null;
+  tags?: string[];
+  session_format?: "remote" | "in_person" | "hybrid";
   starts_at: string;
   ends_at: string;
   creator_tz: string;

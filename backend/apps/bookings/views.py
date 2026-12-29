@@ -10,11 +10,12 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.catalog.models import Session, SessionStatus
 from apps.payments.services import create_payment_order, verify_checkout_payment
 from config.exceptions import AppError
 
 from .ics import build_booking_ics
-from .models import Booking, BookingStatus
+from .models import Booking, BookingStatus, WaitlistEntry, WaitlistStatus
 from .serializers import BookingSerializer
 from .services import cancel_booking, reserve
 
@@ -93,3 +94,51 @@ class BookingIcsView(APIView):
         resp = HttpResponse(ics, content_type="text/calendar; charset=utf-8")
         resp["Content-Disposition"] = f'attachment; filename="session-{booking.id}.ics"'
         return resp
+
+
+class JoinWaitlistView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, session_id):
+        session = Session.objects.filter(pk=session_id, status=SessionStatus.PUBLISHED).first()
+        if not session:
+            raise AppError("Session not found.", code="NOT_FOUND", status_code=404)
+        if session.seats_available > 0:
+            raise AppError(
+                "Seats are currently available; book directly instead of joining the waitlist.",
+                code="SEATS_AVAILABLE",
+                status_code=409,
+            )
+        entry, created = WaitlistEntry.objects.get_or_create(
+            session=session,
+            user=request.user,
+            defaults={"status": WaitlistStatus.WAITING},
+        )
+        return Response(
+            {
+                "id": str(entry.id),
+                "session_id": str(session.id),
+                "status": entry.status,
+                "created_at": entry.created_at,
+            },
+            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+        )
+
+
+class MyWaitlistView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        entries = WaitlistEntry.objects.select_related("session").filter(user=request.user)
+        return Response(
+            [
+                {
+                    "id": str(e.id),
+                    "session_id": str(e.session_id),
+                    "session_title": e.session.title,
+                    "status": e.status,
+                    "created_at": e.created_at,
+                }
+                for e in entries
+            ]
+        )
