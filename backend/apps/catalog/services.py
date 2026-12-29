@@ -5,6 +5,7 @@ from __future__ import annotations
 from django.db import transaction
 from django.utils import timezone
 
+from apps.accounts.models import User
 from apps.bookings.models import Booking, BookingStatus
 from apps.jobs.models import OutboxJob
 from config.exceptions import AppError
@@ -32,7 +33,9 @@ def create_session_draft(creator, validated_data: dict) -> Session:
 
 @transaction.atomic
 def update_creator_session(creator, session_id, validated_data: dict) -> Session:
-    session = Session.objects.select_for_update().filter(pk=session_id, creator=creator).first()
+    # Serialize schedule updates per creator to prevent concurrent overlap races (P16).
+    User.objects.select_for_update(of=("self",)).get(pk=creator.id)
+    session = Session.objects.select_for_update(of=("self",)).filter(pk=session_id, creator=creator).first()
     if not session:
         raise AppError("Session not found.", code="NOT_FOUND", status_code=404)
     if session.status == SessionStatus.CANCELLED:
@@ -72,7 +75,9 @@ def update_creator_session(creator, session_id, validated_data: dict) -> Session
 
 @transaction.atomic
 def publish_creator_session(creator, session_id) -> Session:
-    session = Session.objects.select_for_update().filter(pk=session_id, creator=creator).first()
+    # Lock the creator row so two concurrent publish calls cannot both pass overlap checks.
+    User.objects.select_for_update(of=("self",)).get(pk=creator.id)
+    session = Session.objects.select_for_update(of=("self",)).filter(pk=session_id, creator=creator).first()
     if not session:
         raise AppError("Session not found.", code="NOT_FOUND", status_code=404)
     if session.status == SessionStatus.CANCELLED:
@@ -103,9 +108,8 @@ def cancel_creator_session(creator, session_id) -> Session:
 
     session.status = SessionStatus.CANCELLED
     active_bookings = list(
-        Booking.objects.select_for_update()
+        Booking.objects.select_for_update(of=("self",))
         .filter(session=session, status__in=[BookingStatus.HELD, BookingStatus.CONFIRMED])
-        .select_related("payment")
     )
     for booking in active_bookings:
         if booking.status == BookingStatus.CONFIRMED and booking.price_paise > 0:

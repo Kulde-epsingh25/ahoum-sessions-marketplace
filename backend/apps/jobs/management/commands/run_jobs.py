@@ -37,15 +37,31 @@ def dispatch_job(job: OutboxJob) -> None:
         logger.warning("Unknown outbox job kind: %s", job.kind)
 
 
+def renew_lease(job_id) -> None:
+    """Extend a running job's lease timestamp for long-running handlers."""
+    OutboxJob.objects.filter(pk=job_id, done_at__isnull=True).update(locked_at=timezone.now())
+
+
 def run_once(batch_size: int = 10) -> int:
-    """Claim and process due jobs (also recovers crashed worker leases older than 2 min)."""
+    """Claim and process due jobs (recovers crashed worker leases and dead-letters exhausted jobs)."""
     now = timezone.now()
     stale_cutoff = now - timedelta(seconds=LEASE_TIMEOUT_SECONDS)
 
     with transaction.atomic():
+        # Dead-letter any abandoned job that has exhausted retries
+        exhausted = OutboxJob.objects.filter(
+            done_at__isnull=True,
+            dead_lettered_at__isnull=True,
+            locked_at__lt=stale_cutoff,
+            attempts__gte=MAX_ATTEMPTS,
+        ).update(dead_lettered_at=now, locked_at=None)
+        if exhausted:
+            logger.error("Dead-lettered %d exhausted outbox job(s)", exhausted)
+
         # Recover abandoned jobs from crashed workers (P20)
         OutboxJob.objects.filter(
             done_at__isnull=True,
+            dead_lettered_at__isnull=True,
             locked_at__lt=stale_cutoff,
             attempts__lt=MAX_ATTEMPTS,
         ).update(locked_at=None)
@@ -54,6 +70,7 @@ def run_once(batch_size: int = 10) -> int:
             OutboxJob.objects.select_for_update(skip_locked=True)
             .filter(
                 done_at__isnull=True,
+                dead_lettered_at__isnull=True,
                 locked_at__isnull=True,
                 run_at__lte=now,
                 attempts__lt=MAX_ATTEMPTS,
@@ -74,12 +91,22 @@ def run_once(batch_size: int = 10) -> int:
             j.save(update_fields=["done_at", "locked_at"])
             processed += 1
         except Exception as exc:
-            backoff = timedelta(seconds=min(300, 10 * (2 ** j.attempts)))
             j.last_error = str(exc)
             j.locked_at = None
-            j.run_at = timezone.now() + backoff
-            j.save(update_fields=["last_error", "locked_at", "run_at"])
-            logger.exception("Outbox job %s failed (attempt %d)", j.id, j.attempts)
+            if j.attempts >= MAX_ATTEMPTS:
+                j.dead_lettered_at = timezone.now()
+                j.save(update_fields=["last_error", "locked_at", "dead_lettered_at"])
+                logger.error(
+                    "Outbox job %s dead-lettered after %d attempts: %s",
+                    j.id,
+                    j.attempts,
+                    exc,
+                )
+            else:
+                backoff = timedelta(seconds=min(300, 10 * (2 ** j.attempts)))
+                j.run_at = timezone.now() + backoff
+                j.save(update_fields=["last_error", "locked_at", "run_at"])
+                logger.exception("Outbox job %s failed (attempt %d)", j.id, j.attempts)
     return processed
 
 

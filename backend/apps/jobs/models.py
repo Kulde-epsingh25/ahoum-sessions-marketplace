@@ -16,12 +16,13 @@ class OutboxJob(models.Model):
     locked_at = models.DateTimeField(null=True, blank=True)
     attempts = models.PositiveIntegerField(default=0)
     done_at = models.DateTimeField(null=True, blank=True)
+    dead_lettered_at = models.DateTimeField(null=True, blank=True)
     last_error = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         indexes = [
-            models.Index(fields=["done_at", "run_at"], name="idx_outbox_pending"),
+            models.Index(fields=["done_at", "dead_lettered_at", "run_at"], name="idx_outbox_pending"),
         ]
 
     def __str__(self) -> str:

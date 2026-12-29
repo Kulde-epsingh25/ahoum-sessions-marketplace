@@ -332,3 +332,32 @@ def test_p0_expired_hold_not_oversold_and_authorized_not_confirmed():
     process_refund_for_booking(b1.id)
     payment.refresh_from_db()
     assert payment.refund_id == ""
+
+
+@pytest.mark.django_db
+def test_outbox_dead_letter_and_reconcile_seats():
+    from django.core.management import call_command
+
+    from apps.jobs.management.commands.run_jobs import MAX_ATTEMPTS
+
+    # Dead-letter exhausted abandoned job
+    job = OutboxJob.objects.create(
+        kind="process_refund",
+        payload={"booking_id": str(uuid.uuid4())},
+        locked_at=timezone.now() - timedelta(minutes=10),
+        attempts=MAX_ATTEMPTS,
+    )
+    run_once()
+    job.refresh_from_db()
+    assert job.dead_lettered_at is not None
+    assert job.locked_at is None
+
+    # Seat counter drift detected and repaired by reconcile_seats --fix
+    creator = User.objects.create_user(email="rec@example.com", role=UserRole.CREATOR)
+    u = User.objects.create_user(email="rec_u@example.com")
+    s = _make_session(creator, capacity=5)
+    reserve(u, s.id, "rec-key-1")
+    Session.objects.filter(pk=s.id).update(seats_taken=4)
+    call_command("reconcile_seats", "--fix")
+    s.refresh_from_db()
+    assert s.seats_taken == 1
