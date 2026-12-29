@@ -72,8 +72,11 @@ export function formatPrice(paise: number): string {
 
 export function formatLocalDateTime(isoUtc: string): string {
   return new Intl.DateTimeFormat(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
     timeZoneName: "short",
   }).format(new Date(isoUtc));
 }
