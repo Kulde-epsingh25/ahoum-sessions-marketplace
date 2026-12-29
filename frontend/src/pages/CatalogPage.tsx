@@ -24,6 +24,11 @@ import { formatLocalDateTime, formatPrice, type Paginated, type SessionItem } fr
 import { BRAND_IMAGES } from "../lib/images";
 import { CATEGORY_OPTIONS, inferSessionCategory, type CategoryFilter } from "../lib/media";
 import { cn, formatDuration, getInitials } from "../lib/utils";
+import {
+  FaqSection,
+  InteractiveDomainsSection,
+  JourneyTimelineSection,
+} from "../components/LandingSections";
 import { SessionCover } from "../components/SessionCover";
 import { Skeleton } from "../components/ui/skeleton";
 import { Button } from "../components/ui/button";
@@ -511,6 +516,19 @@ export function CatalogPage() {
         </div>
       </section>
 
+      {/* Interactive Life Domains */}
+      <InteractiveDomainsSection
+        onSelectQuery={(q) => {
+          setRawSearch(q);
+          setDebouncedSearch(q);
+          setCategory("All");
+          document.getElementById("sessions")?.scrollIntoView({ behavior: "smooth" });
+        }}
+      />
+
+      {/* Journey Timeline */}
+      <JourneyTimelineSection />
+
       {/* Why Choose Ahoum? Deep Forest Strip */}
       <section className="overflow-hidden rounded-[1.75rem] bg-forest px-6 py-8 text-cream shadow-soft sm:px-10">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
@@ -541,6 +559,9 @@ export function CatalogPage() {
           </a>
         </div>
       </section>
+
+      {/* FAQ Accordion */}
+      <FaqSection />
 
       {/* Quiet Check */}
       <div className="flex items-center justify-center gap-2 text-xs text-stone-500">
