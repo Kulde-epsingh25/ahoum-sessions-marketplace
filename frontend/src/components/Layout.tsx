@@ -41,7 +41,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
           {/* Desktop nav */}
           <nav className="hidden items-center gap-1 md:flex" aria-label="Primary">
-            <Link to="/" className={navLinkCls(location.pathname === "/")}>
+            <Link to="/explore" className={navLinkCls(location.pathname === "/explore")}>
               Explore
             </Link>
             <a href="/#categories" className={navLinkCls(false)}>
@@ -168,11 +168,14 @@ export function Layout({ children }: { children: React.ReactNode }) {
         {mobileOpen && (
           <div className="border-t border-linen bg-white px-4 py-3 md:hidden">
             <div className="flex flex-col gap-1.5">
-              <Link to="/" onClick={() => setMobileOpen(false)} className="rounded-xl px-3 py-2 text-sm font-medium hover:bg-ivory">
+              <Link to="/explore" onClick={() => setMobileOpen(false)} className="rounded-xl px-3 py-2 text-sm font-medium hover:bg-ivory">
                 Explore
               </Link>
               <a href="/#categories" onClick={() => setMobileOpen(false)} className="rounded-xl px-3 py-2 text-sm font-medium hover:bg-ivory">
                 Categories
+              </a>
+              <a href="/#how-it-works" onClick={() => setMobileOpen(false)} className="rounded-xl px-3 py-2 text-sm font-medium hover:bg-ivory">
+                How It Works
               </a>
               {user ? (
                 <>

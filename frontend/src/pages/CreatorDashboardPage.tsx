@@ -213,12 +213,12 @@ export function CreatorDashboardPage() {
           <div className="h-56 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={chartData} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E5DCCD" />
-                <XAxis dataKey="name" tick={{ fontSize: 11, fill: "#57534E" }} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#57534E" }} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#E9E0D2" />
+                <XAxis dataKey="name" tick={{ fontSize: 11, fill: "#6E695F" }} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#6E695F" }} />
                 <Tooltip />
-                <Bar dataKey="booked" name="Booked" stackId="a" fill="#476A56" radius={[0, 0, 4, 4]} />
-                <Bar dataKey="available" name="Available" stackId="a" fill="#DCE7DF" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="booked" name="Booked" stackId="a" fill="#3E493A" radius={[0, 0, 4, 4]} />
+                <Bar dataKey="available" name="Available" stackId="a" fill="#B8C5B3" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
