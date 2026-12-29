@@ -72,9 +72,17 @@ export function Layout({ children }: { children: React.ReactNode }) {
                       aria-haspopup="menu"
                       className="flex items-center gap-2 rounded-full border border-linen bg-white py-1 pl-1.5 pr-3 text-sm shadow-sm transition-smooth hover:border-sage-400"
                     >
-                      <span className="flex h-7 w-7 items-center justify-center rounded-full bg-forest text-xs font-semibold text-cream">
-                        {getInitials(user.name || user.email)}
-                      </span>
+                      {user.avatar_url ? (
+                        <img
+                          src={user.avatar_url}
+                          alt={user.name || user.email}
+                          className="h-7 w-7 rounded-full object-cover"
+                        />
+                      ) : (
+                        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-forest text-xs font-semibold text-cream">
+                          {getInitials(user.name || user.email)}
+                        </span>
+                      )}
                       <span className="max-w-[120px] truncate text-xs font-medium text-ink">
                         {user.name || user.email}
                       </span>

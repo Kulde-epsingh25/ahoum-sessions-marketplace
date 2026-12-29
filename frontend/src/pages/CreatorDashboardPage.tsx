@@ -14,7 +14,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { Calendar, IndianRupee, Layers, Users } from "lucide-react";
+import { Calendar, ImagePlus, IndianRupee, Layers, Users } from "lucide-react";
 import { apiFetch, ApiError } from "../api/client";
 import {
   formatLocalDateTime,
@@ -141,6 +141,23 @@ export function CreatorDashboardPage() {
     }
   };
 
+  const handleCoverUpload = async (id: string, file: File | undefined) => {
+    if (!file) return;
+    const form = new FormData();
+    form.append("image", file);
+    try {
+      await apiFetch(`/api/creator/sessions/${id}/image`, {
+        method: "POST",
+        body: form,
+      });
+      qc.invalidateQueries({ queryKey: ["creator-sessions"] });
+      qc.invalidateQueries({ queryKey: ["sessions"] });
+      toast.success("Session cover uploaded!");
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Could not upload cover image.");
+    }
+  };
+
   return (
     <div className="space-y-7">
       <div>
@@ -247,6 +264,19 @@ export function CreatorDashboardPage() {
                       Cancel session
                     </button>
                   )}
+                  <label className="inline-flex cursor-pointer items-center gap-1 text-olive hover:underline">
+                    <ImagePlus className="h-3.5 w-3.5" />
+                    {s.image_url ? "Change cover" : "Upload cover"}
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      className="hidden"
+                      onChange={(e) => {
+                        handleCoverUpload(s.id, e.target.files?.[0]);
+                        e.target.value = "";
+                      }}
+                    />
+                  </label>
                   <button
                     onClick={() => setSelectedId(s.id === selectedId ? null : s.id)}
                     className="text-sage-700 hover:underline"

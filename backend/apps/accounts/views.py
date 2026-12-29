@@ -11,6 +11,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.catalog.storage import public_image_url, upload_public_image
 from config.exceptions import AppError
 
 from .models import User, UserRole
@@ -292,3 +293,20 @@ class BecomeCreatorView(APIView):
         resp = Response({"access": access, "user": UserProfileSerializer(user).data})
         set_refresh_cookie(resp, refresh)
         return resp
+
+
+class AvatarUploadView(APIView):
+    """Upload a validated user profile avatar directly to MinIO/S3."""
+
+    permission_classes = [IsAuthenticated]
+    throttle_scope = "upload"
+
+    def post(self, request):
+        file_obj = request.FILES.get("avatar") or request.FILES.get("image")
+        if not file_obj:
+            raise AppError("Missing 'avatar' image file.", code="VALIDATION_ERROR", status_code=400)
+        key = upload_public_image("avatars", file_obj)
+        user = request.user
+        user.avatar_url = public_image_url(key)
+        user.save(update_fields=["avatar_url", "updated_at"])
+        return Response(UserProfileSerializer(user).data)

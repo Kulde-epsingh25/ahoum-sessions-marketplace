@@ -5,7 +5,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
-import { Calendar, Download, ExternalLink, Sparkles } from "lucide-react";
+import { Calendar, Camera, Download, ExternalLink, Sparkles } from "lucide-react";
 import { apiFetch, ApiError, getAccessToken } from "../api/client";
 import { formatLocalDateTime, formatPrice, type BookingItem, type UserProfile } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
@@ -58,6 +58,22 @@ export function UserDashboardPage() {
       toast.success("Profile updated.");
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Could not update profile.");
+    }
+  };
+
+  const onUploadAvatar = async (file: File | undefined) => {
+    if (!file) return;
+    const form = new FormData();
+    form.append("avatar", file);
+    try {
+      await apiFetch<UserProfile>("/api/me/avatar", {
+        method: "POST",
+        body: form,
+      });
+      await refreshProfile();
+      toast.success("Avatar updated!");
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Could not upload avatar.");
     }
   };
 
@@ -248,15 +264,39 @@ export function UserDashboardPage() {
         {/* Profile Sidebar */}
         <aside className="space-y-4 lg:col-span-4">
           <div className="rounded-2xl border border-sand-200 bg-white p-6 shadow-soft">
-            <div className="flex items-center gap-3">
-              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-sage-600 text-sm font-semibold text-white">
-                {getInitials(user.name || user.email)}
-              </span>
+            <div className="flex items-center gap-3.5">
+              <label
+                title="Upload profile photo"
+                className="group relative flex h-14 w-14 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full bg-forest text-sm font-semibold text-cream shadow-sm"
+              >
+                {user.avatar_url ? (
+                  <img
+                    src={user.avatar_url}
+                    alt={user.name || user.email}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  getInitials(user.name || user.email)
+                )}
+                <span className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 transition-opacity group-hover:opacity-100">
+                  <Camera className="h-4 w-4 text-white" />
+                </span>
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="hidden"
+                  onChange={(e) => {
+                    onUploadAvatar(e.target.files?.[0]);
+                    e.target.value = "";
+                  }}
+                />
+              </label>
               <div className="min-w-0">
-                <div className="truncate font-serif text-lg text-charcoal">
+                <div className="truncate font-serif text-lg text-ink">
                   {user.name || "Member"}
                 </div>
                 <div className="truncate text-xs text-stone-500">{user.email}</div>
+                <div className="mt-0.5 text-[10px] text-olive">Click photo to upload avatar</div>
               </div>
             </div>
 
