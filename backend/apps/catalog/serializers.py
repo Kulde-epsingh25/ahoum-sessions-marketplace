@@ -64,6 +64,13 @@ class CreatorSessionSerializer(serializers.ModelSerializer):
 
     seats_available = serializers.IntegerField(read_only=True)
     image_url = serializers.SerializerMethodField()
+    category_slug = serializers.SlugRelatedField(
+        source="category",
+        slug_field="slug",
+        queryset=SessionCategory.objects.all(),
+        required=False,
+        allow_null=True,
+    )
 
     class Meta:
         model = Session
@@ -71,6 +78,8 @@ class CreatorSessionSerializer(serializers.ModelSerializer):
             "id",
             "title",
             "description",
+            "category_slug",
+            "session_format",
             "starts_at",
             "ends_at",
             "creator_tz",

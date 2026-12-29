@@ -30,6 +30,7 @@ import { Skeleton } from "../components/ui/skeleton";
 const sessionSchema = z.object({
   title: z.string().trim().min(3, "Title must be at least 3 characters").max(160),
   description: z.string().trim().max(2000).optional(),
+  session_format: z.enum(["remote", "in_person", "hybrid"]),
   starts_at: z.string().min(1, "Start time is required"),
   ends_at: z.string().min(1, "End time is required"),
   capacity: z.number().int().min(1, "At least 1 seat"),
@@ -53,6 +54,7 @@ export function CreatorDashboardPage() {
     defaultValues: {
       title: "",
       description: "",
+      session_format: "remote",
       starts_at: "",
       ends_at: "",
       capacity: 12,
@@ -112,6 +114,7 @@ export function CreatorDashboardPage() {
         body: JSON.stringify({
           title: values.title,
           description: values.description || "",
+          session_format: values.session_format,
           starts_at: new Date(values.starts_at).toISOString(),
           ends_at: new Date(values.ends_at).toISOString(),
           capacity: values.capacity,
@@ -369,6 +372,21 @@ export function CreatorDashboardPage() {
                   <p className="mt-1 text-xs text-rose-600">{errors.price_rupees.message}</p>
                 )}
               </div>
+            </div>
+
+            <div>
+              <label htmlFor="session-format" className="mb-1 block text-xs font-medium text-stone-600">
+                Format
+              </label>
+              <select
+                id="session-format"
+                {...register("session_format")}
+                className="w-full rounded-xl border border-sand-300 bg-white px-3.5 py-2 text-sm outline-none focus:border-sage-600"
+              >
+                <option value="remote">Remote (online)</option>
+                <option value="in_person">In Person</option>
+                <option value="hybrid">Hybrid</option>
+              </select>
             </div>
 
             <div>
