@@ -6,6 +6,7 @@ import { Calendar, CheckCircle2, Clock, ExternalLink, Globe, Lock, ShieldCheck, 
 import { apiFetch, ApiError } from "../api/client";
 import { formatLocalDateTime, formatPrice, type BookingItem, type SessionItem } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
+import { PaymentModal } from "../components/PaymentModal";
 import { SessionCover } from "../components/SessionCover";
 import { StatusBadge } from "../components/StatusBadge";
 import { Button } from "../components/ui/button";
@@ -20,6 +21,7 @@ export function SessionDetailPage() {
 
   const attemptKeyRef = useRef<string>(crypto.randomUUID());
   const [busy, setBusy] = useState(false);
+  const [pendingBooking, setPendingBooking] = useState<BookingItem | null>(null);
 
   const { data: session, isLoading, isError } = useQuery({
     queryKey: ["session", id, user?.id ?? "anon"],
@@ -76,11 +78,12 @@ export function SessionDetailPage() {
       attemptKeyRef.current = crypto.randomUUID();
       qc.invalidateQueries({ queryKey: ["session", id] });
       qc.invalidateQueries({ queryKey: ["bookings"] });
-      toast.success(
-        booking.status === "confirmed"
-          ? "Seat confirmed! Your private meeting link is now unlocked."
-          : "Seat held for 10 minutes awaiting payment."
-      );
+      if (booking.status === "held" && booking.price_paise > 0) {
+        setPendingBooking(booking);
+        toast.info("Seat held — complete payment to confirm your spot.");
+      } else {
+        toast.success("Seat confirmed! Your private meeting link is now unlocked.");
+      }
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Could not complete booking.");
     } finally {
@@ -258,6 +261,19 @@ export function SessionDetailPage() {
       </div>
 
       {/* Similar Sessions */}
+      {pendingBooking && (
+        <PaymentModal
+          booking={pendingBooking}
+          onClose={() => setPendingBooking(null)}
+          onSuccess={() => {
+            setPendingBooking(null);
+            qc.invalidateQueries({ queryKey: ["session", id] });
+            qc.invalidateQueries({ queryKey: ["bookings"] });
+            qc.invalidateQueries({ queryKey: ["notifications"] });
+          }}
+        />
+      )}
+
       {similar && similar.length > 0 && (
         <section className="space-y-4 border-t border-sand-200 pt-8">
           <h2 className="font-serif text-2xl text-charcoal">Similar sessions you may enjoy</h2>

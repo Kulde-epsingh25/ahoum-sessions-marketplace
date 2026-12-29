@@ -10,6 +10,7 @@ import { apiFetch, ApiError, getAccessToken } from "../api/client";
 import { formatLocalDateTime, formatPrice, type BookingItem, type UserProfile } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { HoldCountdown } from "../components/HoldCountdown";
+import { PaymentModal } from "../components/PaymentModal";
 import { StatusBadge } from "../components/StatusBadge";
 import { Button } from "../components/ui/button";
 import { Skeleton } from "../components/ui/skeleton";
@@ -24,6 +25,7 @@ export function UserDashboardPage() {
   const { user, loading, setSession, refreshProfile } = useAuth();
   const qc = useQueryClient();
   const [tab, setTab] = useState<"active" | "past">("active");
+  const [payingBooking, setPayingBooking] = useState<BookingItem | null>(null);
 
   const {
     register,
@@ -227,6 +229,14 @@ export function UserDashboardPage() {
                   )}
 
                   <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-sand-100 pt-3 text-xs">
+                    {b.status === "held" && b.price_paise > 0 && (
+                      <button
+                        onClick={() => setPayingBooking(b)}
+                        className="inline-flex items-center gap-1 rounded-full bg-forest px-3.5 py-1.5 font-semibold text-cream hover:bg-sage-700"
+                      >
+                        Complete payment ({formatPrice(b.price_paise)})
+                      </button>
+                    )}
                     {b.meeting_link && (
                       <a
                         href={b.meeting_link}
@@ -341,6 +351,18 @@ export function UserDashboardPage() {
           </div>
         </aside>
       </div>
+
+      {payingBooking && (
+        <PaymentModal
+          booking={payingBooking}
+          onClose={() => setPayingBooking(null)}
+          onSuccess={() => {
+            setPayingBooking(null);
+            qc.invalidateQueries({ queryKey: ["bookings"] });
+            qc.invalidateQueries({ queryKey: ["notifications"] });
+          }}
+        />
+      )}
     </div>
   );
 }
