@@ -9,12 +9,14 @@ import { Calendar, Camera, Download, ExternalLink, Sparkles } from "lucide-react
 import { apiFetch, ApiError, getAccessToken } from "../api/client";
 import { formatLocalDateTime, formatPrice, type BookingItem, type UserProfile } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
+import { EmptyState } from "../components/EmptyState";
+import { ErrorState } from "../components/ErrorState";
 import { HoldCountdown } from "../components/HoldCountdown";
 import { PaymentModal } from "../components/PaymentModal";
 import { StatusBadge } from "../components/StatusBadge";
 import { Button } from "../components/ui/button";
 import { ConfirmDialog } from "../components/ui/Dialog";
-import { Skeleton } from "../components/ui/skeleton";
+import { Skeleton, TableRowSkeleton } from "../components/ui/skeleton";
 import { cn, getInitials } from "../lib/utils";
 
 const profileSchema = z.object({
@@ -185,28 +187,25 @@ export function UserDashboardPage() {
 
           {isLoading ? (
             <div className="space-y-3">
-              <Skeleton className="h-28 w-full" />
-              <Skeleton className="h-28 w-full" />
+              <TableRowSkeleton />
+              <TableRowSkeleton />
             </div>
           ) : isError ? (
-            <div className="flex items-center justify-between rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
-              <span>Could not load your bookings.</span>
-              <Button variant="danger" size="sm" onClick={() => refetch()}>
-                Retry
-              </Button>
-            </div>
+            <ErrorState
+              message="We couldn't load your bookings right now."
+              onRetry={() => refetch()}
+            />
           ) : !bookings?.length ? (
-            <div className="rounded-2xl border border-sand-200 bg-white p-10 text-center shadow-soft">
-              <p className="font-serif text-xl italic text-ink">
-                Your next moment of stillness is waiting.
-              </p>
-              <p className="mt-1 text-xs text-stone-500">No {tab} bookings yet.</p>
-              <Link to="/" className="mt-3 inline-block">
-                <Button variant="outline" size="sm">
-                  Explore sessions
-                </Button>
-              </Link>
-            </div>
+            <EmptyState
+              message="Your next moment of stillness is waiting."
+              action={
+                <Link to="/explore">
+                  <Button variant="outline" size="sm">
+                    Explore sessions
+                  </Button>
+                </Link>
+              }
+            />
           ) : (
             <div className="space-y-3.5">
               {bookings.map((b) => (

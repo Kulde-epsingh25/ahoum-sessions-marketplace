@@ -7,8 +7,10 @@ import { formatLocalDateTime, formatPrice, type Paginated, type SessionItem } fr
 import { CATEGORY_OPTIONS, type CategoryFilter } from "../lib/media";
 import { cn, formatDuration, getInitials } from "../lib/utils";
 import { CategoryChip, CategoryChipStrip } from "../components/CategoryChip";
+import { EmptyState } from "../components/EmptyState";
+import { ErrorState } from "../components/ErrorState";
 import { SessionCover } from "../components/SessionCover";
-import { Skeleton } from "../components/ui/skeleton";
+import { SessionCardSkeleton } from "../components/ui/skeleton";
 import { Button } from "../components/ui/button";
 
 type SortKey = "soonest" | "price_asc" | "seats_desc";
@@ -215,32 +217,23 @@ export function ExplorePage() {
       {isLoading ? (
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {[1, 2, 3].map((n) => (
-            <div key={n} className="overflow-hidden rounded-2xl border border-linen bg-white">
-              <Skeleton className="h-44 w-full rounded-none" />
-              <div className="space-y-3 p-5">
-                <Skeleton className="h-5 w-3/4" />
-                <Skeleton className="h-4 w-1/2" />
-              </div>
-            </div>
+            <SessionCardSkeleton key={n} />
           ))}
         </div>
       ) : isError ? (
-        <div className="flex items-center justify-between rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-800">
-          <span>Could not load sessions.</span>
-          <Button variant="danger" size="sm" onClick={() => refetch()}>
-            Retry
-          </Button>
-        </div>
+        <ErrorState
+          message="We couldn't load the session list right now."
+          onRetry={() => refetch()}
+        />
       ) : sortedSessions.length === 0 ? (
-        <div className="rounded-2xl border border-linen bg-white p-12 text-center shadow-soft">
-          <h2 className="font-serif text-2xl text-ink">No matching sessions</h2>
-          <p className="mt-1 text-sm text-stone-500">
-            Adjust your filters or search query to see available live sessions.
-          </p>
-          <Button variant="outline" size="sm" className="mt-4" onClick={resetAll}>
-            Clear all filters
-          </Button>
-        </div>
+        <EmptyState
+          message="No live sessions match those filters right now."
+          action={
+            <Button variant="outline" size="sm" onClick={resetAll}>
+              Clear filters
+            </Button>
+          }
+        />
       ) : (
         <>
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">

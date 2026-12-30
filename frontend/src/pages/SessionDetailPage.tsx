@@ -11,7 +11,7 @@ import { SeatMeter } from "../components/SeatMeter";
 import { SessionCover } from "../components/SessionCover";
 import { StatusBadge } from "../components/StatusBadge";
 import { Button } from "../components/ui/button";
-import { Skeleton } from "../components/ui/skeleton";
+import { SessionDetailSkeleton } from "../components/ui/skeleton";
 import { formatDuration, getInitials } from "../lib/utils";
 
 export function SessionDetailPage() {
@@ -37,15 +37,7 @@ export function SessionDetailPage() {
   });
 
   if (authLoading || isLoading) {
-    return (
-      <div className="space-y-6">
-        <Skeleton className="h-64 w-full rounded-2xl" />
-        <div className="grid gap-6 lg:grid-cols-12">
-          <Skeleton className="h-52 lg:col-span-8" />
-          <Skeleton className="h-64 lg:col-span-4" />
-        </div>
-      </div>
-    );
+    return <SessionDetailSkeleton />;
   }
 
   if (isError || !session) {
