@@ -71,7 +71,23 @@ createRoot(document.getElementById("root")!).render(
                 }
               />
             </Routes>
-            <Toaster position="bottom-right" richColors closeButton />
+            <Toaster
+              position="bottom-right"
+              closeButton
+              toastOptions={{
+                classNames: {
+                  toast:
+                    "rounded-[14px] border border-linen bg-white font-sans text-sm text-ink shadow-lift",
+                  title: "font-medium text-ink",
+                  description: "text-xs text-stone-600",
+                  success: "border-forest/30 bg-cream text-forest",
+                  error: "border-terracotta-500/40 bg-terracotta-50 text-terracotta-600",
+                  warning: "border-amber-200 bg-amber-50 text-amber-800",
+                  info: "border-linen bg-ivory text-ink",
+                  closeButton: "border-linen bg-white text-stone-600 hover:bg-ivory",
+                },
+              }}
+            />
           </BrowserRouter>
         </AuthProvider>
       </QueryClientProvider>

@@ -13,6 +13,7 @@ import { HoldCountdown } from "../components/HoldCountdown";
 import { PaymentModal } from "../components/PaymentModal";
 import { StatusBadge } from "../components/StatusBadge";
 import { Button } from "../components/ui/button";
+import { ConfirmDialog } from "../components/ui/Dialog";
 import { Skeleton } from "../components/ui/skeleton";
 import { cn, getInitials } from "../lib/utils";
 
@@ -26,6 +27,8 @@ export function UserDashboardPage() {
   const qc = useQueryClient();
   const [tab, setTab] = useState<"active" | "past">("active");
   const [payingBooking, setPayingBooking] = useState<BookingItem | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<BookingItem | null>(null);
+  const [cancelBusy, setCancelBusy] = useState(false);
 
   const {
     register,
@@ -91,13 +94,30 @@ export function UserDashboardPage() {
     }
   };
 
-  const cancelBooking = async (id: string) => {
+  const getCancelConsequence = (b: BookingItem): string => {
+    if (b.status === "held" || b.price_paise <= 0) {
+      return "Your seat will be released immediately. No payment will be charged.";
+    }
+    const cutoffMs =
+      new Date(b.starts_at_booked).getTime() - b.cutoff_hours * 60 * 60 * 1000;
+    if (b.schedule_changed || Date.now() <= cutoffMs) {
+      return `You will get a full refund of ${formatPrice(b.price_paise)}.`;
+    }
+    return "No refund: the cancellation cutoff has passed.";
+  };
+
+  const confirmCancelBooking = async () => {
+    if (!cancelTarget) return;
+    setCancelBusy(true);
     try {
-      await apiFetch(`/api/bookings/${id}/cancel`, { method: "POST" });
+      await apiFetch(`/api/bookings/${cancelTarget.id}/cancel`, { method: "POST" });
       qc.invalidateQueries({ queryKey: ["bookings"] });
       toast.success("Booking cancelled.");
+      setCancelTarget(null);
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Cancellation failed.");
+    } finally {
+      setCancelBusy(false);
     }
   };
 
@@ -252,8 +272,9 @@ export function UserDashboardPage() {
                     )}
                     {(b.status === "held" || b.status === "confirmed") && (
                       <button
-                        onClick={() => cancelBooking(b.id)}
-                        className="ml-auto font-medium text-rose-700 hover:underline"
+                        type="button"
+                        onClick={() => setCancelTarget(b)}
+                        className="ml-auto min-h-[44px] px-2 text-xs font-medium text-terracotta-600 hover:underline"
                       >
                         Cancel booking
                       </button>
@@ -357,6 +378,18 @@ export function UserDashboardPage() {
           }}
         />
       )}
+
+      <ConfirmDialog
+        open={Boolean(cancelTarget)}
+        onClose={() => setCancelTarget(null)}
+        onConfirm={confirmCancelBooking}
+        title={cancelTarget ? `Cancel "${cancelTarget.session_title}"?` : "Cancel booking?"}
+        consequence={cancelTarget ? getCancelConsequence(cancelTarget) : ""}
+        confirmLabel="Cancel booking"
+        cancelLabel="Keep booking"
+        danger
+        loading={cancelBusy}
+      />
     </div>
   );
 }
