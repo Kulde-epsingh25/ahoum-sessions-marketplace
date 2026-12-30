@@ -33,7 +33,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-screen flex-col bg-cream text-ink">
-      <header className="sticky top-0 z-40 border-b border-linen bg-cream">
+      <header className="sticky top-0 z-40 border-b border-linen/70 bg-cream/80 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
           <Link to="/" aria-label="Ahoum Sessions Home" className="shrink-0">
             <BrandLogo variant="dark" />
@@ -281,7 +281,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       {user && (
         <nav
           aria-label="Mobile quick navigation"
-          className="fixed inset-x-0 bottom-0 z-30 border-t border-linen bg-white md:hidden"
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-linen/70 bg-white/85 backdrop-blur-md md:hidden"
         >
           <div
             className={cn(
