@@ -25,17 +25,20 @@ import {
 import { useAuth } from "../auth/AuthContext";
 import { StatusBadge } from "../components/StatusBadge";
 import { Button } from "../components/ui/button";
+import { DateTimeField, Input, PriceField, Select, Textarea } from "../components/ui/form-fields";
 import { Skeleton } from "../components/ui/skeleton";
+
+const CREATOR_TZ = Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Kolkata";
 
 const sessionSchema = z
   .object({
-    title: z.string().trim().min(3, "Title must be at least 3 characters").max(160),
+    title: z.string().trim().min(3, "Title must be at least 3 characters").max(160, "Max 160 characters"),
     description: z.string().trim().max(2000).optional(),
     session_format: z.enum(["remote", "in_person", "hybrid"]),
     starts_at: z.string().min(1, "Start time is required"),
     ends_at: z.string().min(1, "End time is required"),
     capacity: z.number().int().min(1, "At least 1 seat"),
-    price_rupees: z.number().min(0, "Price cannot be negative"),
+    price_paise: z.number().int().min(0, "Price cannot be negative"),
     meeting_link: z.string().url("Enter a valid URL").or(z.literal("")),
   })
   .refine(
@@ -56,8 +59,11 @@ export function CreatorDashboardPage() {
     register,
     handleSubmit,
     reset,
+    watch,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<SessionForm>({
+    mode: "onTouched",
     resolver: zodResolver(sessionSchema),
     defaultValues: {
       title: "",
@@ -66,10 +72,13 @@ export function CreatorDashboardPage() {
       starts_at: "",
       ends_at: "",
       capacity: 12,
-      price_rupees: 0,
+      price_paise: 0,
       meeting_link: "",
     },
   });
+
+  const titleValue = watch("title") || "";
+  const pricePaise = watch("price_paise") ?? 0;
 
   const {
     data: sessions,
@@ -126,7 +135,7 @@ export function CreatorDashboardPage() {
           starts_at: new Date(values.starts_at).toISOString(),
           ends_at: new Date(values.ends_at).toISOString(),
           capacity: values.capacity,
-          price_paise: Math.round(values.price_rupees * 100),
+          price_paise: values.price_paise,
           meeting_link: values.meeting_link,
         }),
       });
@@ -325,135 +334,96 @@ export function CreatorDashboardPage() {
           )}
         </section>
 
-        {/* Create Draft Form (React Hook Form + Zod) */}
+        {/* Create Draft Form (React Hook Form + Zod, validates on blur then change) */}
         <aside className="lg:col-span-5">
           <form
             onSubmit={handleSubmit(onCreateDraft)}
-            className="space-y-3.5 rounded-2xl border border-sand-200 bg-white p-6 shadow-soft"
+            className="space-y-4 rounded-[20px] border border-linen bg-white p-6 shadow-soft"
           >
-            <h2 className="font-serif text-xl text-charcoal">Create Draft Session</h2>
-            <div>
-              <label htmlFor="session-title" className="mb-1 block text-xs font-medium text-stone-600">
-                Title
-              </label>
-              <input
-                id="session-title"
-                {...register("title")}
-                placeholder="Evening Candlelight Yoga"
-                className="w-full rounded-xl border border-sand-300 px-3.5 py-2 text-sm outline-none focus:border-sage-600"
-              />
-              {errors.title && <p className="mt-1 text-xs text-rose-600">{errors.title.message}</p>}
-            </div>
+            <h2 className="font-serif text-2xl text-ink">Create Draft Session</h2>
 
-            <div>
-              <label htmlFor="session-desc" className="mb-1 block text-xs font-medium text-stone-600">
-                Description
-              </label>
-              <textarea
-                id="session-desc"
-                rows={3}
-                {...register("description")}
-                placeholder="Share what guests can expect…"
-                className="w-full rounded-xl border border-sand-300 px-3.5 py-2 text-sm outline-none focus:border-sage-600"
-              />
-            </div>
+            <Input
+              id="session-title"
+              label="Title"
+              placeholder="Evening Candlelight Yoga"
+              maxLength={160}
+              showCount
+              currentLength={titleValue.length}
+              error={errors.title?.message}
+              {...register("title")}
+            />
+
+            <Textarea
+              id="session-desc"
+              label="Description"
+              rows={3}
+              maxLength={2000}
+              placeholder="Share what guests can expect…"
+              error={errors.description?.message}
+              {...register("description")}
+            />
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
-                <label htmlFor="session-start" className="mb-1 block text-xs font-medium text-stone-600">
-                  Starts (local)
-                </label>
-                <input
-                  id="session-start"
-                  type="datetime-local"
-                  {...register("starts_at")}
-                  className="w-full rounded-xl border border-sand-300 px-2.5 py-2 text-xs outline-none focus:border-sage-600"
-                />
-                {errors.starts_at && (
-                  <p className="mt-1 text-xs text-rose-600">{errors.starts_at.message}</p>
-                )}
-              </div>
-              <div>
-                <label htmlFor="session-end" className="mb-1 block text-xs font-medium text-stone-600">
-                  Ends (local)
-                </label>
-                <input
-                  id="session-end"
-                  type="datetime-local"
-                  {...register("ends_at")}
-                  className="w-full rounded-xl border border-sand-300 px-2.5 py-2 text-xs outline-none focus:border-sage-600"
-                />
-                {errors.ends_at && (
-                  <p className="mt-1 text-xs text-rose-600">{errors.ends_at.message}</p>
-                )}
-              </div>
+              <DateTimeField
+                id="session-start"
+                label="Starts"
+                timeZone={CREATOR_TZ}
+                error={errors.starts_at?.message}
+                {...register("starts_at")}
+              />
+              <DateTimeField
+                id="session-end"
+                label="Ends"
+                timeZone={CREATOR_TZ}
+                error={errors.ends_at?.message}
+                {...register("ends_at")}
+              />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label htmlFor="session-cap" className="mb-1 block text-xs font-medium text-stone-600">
-                  Capacity
-                </label>
-                <input
-                  id="session-cap"
-                  type="number"
-                  min={1}
-                  {...register("capacity", { valueAsNumber: true })}
-                  className="w-full rounded-xl border border-sand-300 px-3 py-2 text-xs outline-none focus:border-sage-600"
-                />
-                {errors.capacity && (
-                  <p className="mt-1 text-xs text-rose-600">{errors.capacity.message}</p>
-                )}
-              </div>
-              <div>
-                <label htmlFor="session-price" className="mb-1 block text-xs font-medium text-stone-600">
-                  Price (₹, 0 = Free)
-                </label>
-                <input
-                  id="session-price"
-                  type="number"
-                  min={0}
-                  {...register("price_rupees", { valueAsNumber: true })}
-                  className="w-full rounded-xl border border-sand-300 px-3 py-2 text-xs outline-none focus:border-sage-600"
-                />
-                {errors.price_rupees && (
-                  <p className="mt-1 text-xs text-rose-600">{errors.price_rupees.message}</p>
-                )}
-              </div>
-            </div>
-
-            <div>
-              <label htmlFor="session-format" className="mb-1 block text-xs font-medium text-stone-600">
-                Format
-              </label>
-              <select
-                id="session-format"
-                {...register("session_format")}
-                className="w-full rounded-xl border border-sand-300 bg-white px-3.5 py-2 text-sm outline-none focus:border-sage-600"
-              >
-                <option value="remote">Remote (online)</option>
-                <option value="in_person">In Person</option>
-                <option value="hybrid">Hybrid</option>
-              </select>
-            </div>
-
-            <div>
-              <label htmlFor="session-link" className="mb-1 block text-xs font-medium text-stone-600">
-                Private meeting link
-              </label>
-              <input
-                id="session-link"
-                type="url"
-                {...register("meeting_link")}
-                className="w-full rounded-xl border border-sand-300 px-3.5 py-2 text-sm outline-none focus:border-sage-600"
+              <Input
+                id="session-cap"
+                label="Capacity"
+                type="number"
+                min={1}
+                error={errors.capacity?.message}
+                {...register("capacity", { valueAsNumber: true })}
               />
-              {errors.meeting_link && (
-                <p className="mt-1 text-xs text-rose-600">{errors.meeting_link.message}</p>
-              )}
+              <PriceField
+                id="session-price"
+                label="Price"
+                name="price_paise"
+                valuePaise={pricePaise}
+                onPaiseChange={(paise) =>
+                  setValue("price_paise", paise, { shouldTouch: true, shouldValidate: true })
+                }
+                error={errors.price_paise?.message}
+              />
             </div>
 
-            <Button type="submit" disabled={isSubmitting} className="w-full" size="lg">
-              {isSubmitting ? "Saving…" : "Save Draft"}
+            <Select
+              id="session-format"
+              label="Format"
+              error={errors.session_format?.message}
+              {...register("session_format")}
+            >
+              <option value="remote">Remote (online)</option>
+              <option value="in_person">In Person</option>
+              <option value="hybrid">Hybrid</option>
+            </Select>
+
+            <Input
+              id="session-link"
+              label="Private meeting link"
+              type="url"
+              placeholder="https://meet.example.com/your-room"
+              helper="Shared only with confirmed attendees and you."
+              error={errors.meeting_link?.message}
+              {...register("meeting_link")}
+            />
+
+            <Button type="submit" loading={isSubmitting} className="w-full" size="lg">
+              Save Draft
             </Button>
           </form>
         </aside>
