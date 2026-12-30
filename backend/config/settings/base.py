@@ -35,6 +35,7 @@ INSTALLED_APPS = [
     "apps.payments",
     "apps.jobs",
     "apps.notifications",
+    "apps.practitioners",
 ]
 
 MIDDLEWARE = [

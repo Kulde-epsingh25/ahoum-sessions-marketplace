@@ -126,9 +126,9 @@ export function CatalogPage() {
                 real guides with transparent capacity and booking holds.
               </p>
             </div>
-            <Link to="/explore" className="mt-6 inline-block">
+            <Link to="/practitioners" className="mt-6 inline-block">
               <Button variant="primary" size="md" rightIcon={<ArrowRight className="h-4 w-4" />}>
-                Book a session
+                Meet practitioners
               </Button>
             </Link>
           </article>

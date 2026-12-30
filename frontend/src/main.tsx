@@ -9,6 +9,8 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 import { Layout } from "./components/Layout";
 import { CatalogPage } from "./pages/CatalogPage";
 import { ExplorePage } from "./pages/ExplorePage";
+import { PractitionersPage } from "./pages/PractitionersPage";
+import { PractitionerDetailPage } from "./pages/PractitionerDetailPage";
 import { SessionDetailPage } from "./pages/SessionDetailPage";
 import { AuthDonePage } from "./pages/AuthDonePage";
 import { JourneyPage } from "./pages/JourneyPage";
@@ -65,6 +67,8 @@ createRoot(document.getElementById("root")!).render(
                       <Route path="/" element={<CatalogPage />} />
                       <Route path="/journey" element={<JourneyPage />} />
                       <Route path="/explore" element={<ExplorePage />} />
+                      <Route path="/practitioners" element={<PractitionersPage />} />
+                      <Route path="/practitioners/:id" element={<PractitionerDetailPage />} />
                       <Route path="/sessions/:id" element={<SessionDetailPage />} />
                       <Route path="/dashboard" element={<UserDashboardPage />} />
                       <Route path="/creator" element={<CreatorDashboardPage />} />

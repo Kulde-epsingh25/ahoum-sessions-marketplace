@@ -69,6 +69,23 @@ export interface CreatorBookingRow {
   created_at: string;
 }
 
+export interface PractitionerItem {
+  id: string;
+  name: string;
+  avatar_url: string;
+  headline: string;
+  bio: string;
+  modalities: string[];
+  languages: string[];
+  years_experience: number | null;
+  is_verified: boolean;
+  upcoming_sessions_count: number;
+}
+
+export interface PractitionerDetail extends PractitionerItem {
+  upcoming_sessions: SessionItem[];
+}
+
 export function formatPrice(paise: number): string {
   if (paise <= 0) return "Free";
   return `₹${(paise / 100).toFixed(0)}`;

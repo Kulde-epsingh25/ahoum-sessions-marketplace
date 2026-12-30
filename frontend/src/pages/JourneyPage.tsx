@@ -96,9 +96,9 @@ export function JourneyPage() {
                 real practitioners.
               </p>
             </div>
-            <Link to="/explore" className="mt-5 inline-block">
+            <Link to="/practitioners" className="mt-5 inline-block">
               <Button variant="primary" size="md" rightIcon={<ArrowRight className="h-4 w-4" />}>
-                Explore sessions
+                View practitioners
               </Button>
             </Link>
           </div>
