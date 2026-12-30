@@ -70,8 +70,12 @@ export function JourneyPage() {
           Welcome back, {firstName}.
         </h1>
         <p className="max-w-xl text-sm leading-relaxed text-stone-600 sm:text-base">
-          Start with one small step today—explore a live gathering, review an upcoming booking, or
-          see what is planned next for your space.
+          Start with one small step today—explore a live gathering, practice quietly, reflect with
+          the AI Companion, or revisit your{" "}
+          <Link to="/growth" className="font-semibold text-forest underline">
+            personal timeline
+          </Link>
+          .
         </p>
       </header>
 

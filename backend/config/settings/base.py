@@ -38,6 +38,7 @@ INSTALLED_APPS = [
     "apps.practitioners",
     "apps.practices",
     "apps.companion",
+    "apps.growth",
 ]
 
 MIDDLEWARE = [

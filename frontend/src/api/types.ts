@@ -135,6 +135,29 @@ export interface ConversationDetail {
   updated_at: string;
 }
 
+export interface GrowthGoal {
+  id: string;
+  title: string;
+  archived: boolean;
+  created_at: string;
+}
+
+export interface ReflectionItem {
+  id: string;
+  prompt: string;
+  body: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface GrowthTimelineEvent {
+  id: string;
+  kind: "reflection" | "practice" | "session";
+  title: string;
+  summary: string;
+  occurred_at: string;
+}
+
 export function formatPrice(paise: number): string {
   if (paise <= 0) return "Free";
   return `₹${(paise / 100).toFixed(0)}`;
