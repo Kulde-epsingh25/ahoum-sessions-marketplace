@@ -1,22 +1,24 @@
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
+import { Loader2 } from "lucide-react";
 import { cn } from "../../lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full text-sm font-medium transition-smooth focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest disabled:pointer-events-none disabled:opacity-50 active:scale-[0.98]",
+  "group relative inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full font-medium transition-smooth focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest disabled:pointer-events-none disabled:opacity-55 active:scale-[0.98]",
   {
     variants: {
       variant: {
         primary: "bg-forest text-cream shadow-soft hover:bg-sage-700",
-        secondary: "bg-ivory text-ink border border-linen hover:bg-linen",
-        outline: "border border-stone-300 bg-white text-ink hover:bg-ivory hover:border-olive",
+        secondary: "border border-linen bg-ivory text-ink hover:bg-linen",
+        outline: "border border-stone-300 bg-white text-ink hover:border-olive hover:bg-ivory",
         ghost: "text-stone-600 hover:bg-ivory hover:text-ink",
-        danger: "bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100",
+        danger: "border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100",
+        link: "rounded-none bg-transparent px-0 text-forest underline-offset-4 hover:underline active:scale-100",
       },
       size: {
-        sm: "min-h-[44px] px-4 text-xs",
-        md: "min-h-[44px] px-5 text-sm",
-        lg: "min-h-[48px] px-7 text-sm",
+        sm: "h-9 px-4 text-xs",
+        md: "h-11 px-5 text-sm",
+        lg: "h-[52px] px-7 text-sm",
         icon: "h-11 w-11 p-0",
       },
     },
@@ -29,15 +31,72 @@ const buttonVariants = cva(
 
 export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement>,
-    VariantProps<typeof buttonVariants> {}
+    VariantProps<typeof buttonVariants> {
+  loading?: boolean;
+  leftIcon?: React.ReactNode;
+  rightIcon?: React.ReactNode;
+}
 
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, ...props }, ref) => (
-    <button
-      ref={ref}
-      className={cn(buttonVariants({ variant, size }), className)}
-      {...props}
-    />
-  )
+  (
+    {
+      className,
+      variant,
+      size,
+      loading = false,
+      disabled,
+      leftIcon,
+      rightIcon,
+      onClick,
+      children,
+      type = "button",
+      ...props
+    },
+    ref
+  ) => {
+    const isDisabled = Boolean(disabled || loading);
+
+    return (
+      <button
+        ref={ref}
+        type={type}
+        disabled={isDisabled}
+        aria-busy={loading || undefined}
+        onClick={(e) => {
+          if (loading) {
+            e.preventDefault();
+            return;
+          }
+          onClick?.(e);
+        }}
+        className={cn(
+          buttonVariants({ variant, size }),
+          variant === "link" && "h-auto min-h-[44px] px-0",
+          className
+        )}
+        {...props}
+      >
+        {loading && (
+          <span className="absolute inset-0 flex items-center justify-center" aria-hidden="true">
+            <Loader2 className="h-4 w-4 animate-spin" />
+          </span>
+        )}
+        <span
+          className={cn(
+            "inline-flex items-center justify-center gap-2",
+            loading && "invisible"
+          )}
+        >
+          {leftIcon && <span className="inline-flex shrink-0">{leftIcon}</span>}
+          {children}
+          {rightIcon && (
+            <span className="inline-flex shrink-0 transition-smooth group-hover:translate-x-[3px]">
+              {rightIcon}
+            </span>
+          )}
+        </span>
+      </button>
+    );
+  }
 );
 Button.displayName = "Button";
