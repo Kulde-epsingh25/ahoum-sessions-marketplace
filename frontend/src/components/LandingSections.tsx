@@ -106,12 +106,12 @@ export function InteractiveDomainsSection({
   const active = DOMAINS.find((d) => d.id === activeId) || DOMAINS[0];
 
   return (
-    <section className="space-y-6">
+    <section className="space-y-6 py-10 md:py-16">
       <div className="max-w-xl">
-        <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-olive">
+        <span className="text-xs font-semibold uppercase tracking-[0.14em] text-olive">
           One system, many ways in
         </span>
-        <h2 className="mt-1 font-serif text-3xl text-ink sm:text-4xl">
+        <h2 className="mt-1 font-serif text-3xl text-ink sm:text-[32px]">
           Start with what matters most right now
         </h2>
         <p className="mt-2 text-sm text-stone-600">
@@ -126,10 +126,10 @@ export function InteractiveDomainsSection({
             type="button"
             onClick={() => setActiveId(d.id)}
             className={cn(
-              "rounded-full border px-5 py-2 text-xs font-medium transition-smooth",
+              "min-h-[44px] rounded-full border px-5 text-sm font-medium transition-smooth",
               d.id === active.id
-                ? "border-forest bg-forest text-cream shadow-sm"
-                : "border-linen bg-white text-stone-600 hover:border-sage-400 hover:text-ink"
+                ? "border-forest bg-forest text-cream shadow-soft"
+                : "border-linen bg-white text-stone-600 hover:border-olive hover:text-ink"
             )}
           >
             {d.label}
@@ -137,30 +137,30 @@ export function InteractiveDomainsSection({
         ))}
       </div>
 
-      <div className="grid grid-cols-1 gap-6 rounded-[1.5rem] border border-linen bg-white p-6 shadow-soft sm:p-8 lg:grid-cols-12 lg:items-center">
+      <div className="grid grid-cols-1 gap-6 rounded-[20px] border border-linen bg-white p-6 shadow-soft sm:p-8 lg:grid-cols-12 lg:items-center">
         <div className="space-y-3 lg:col-span-7">
-          <span className="inline-block rounded-full bg-ivory px-3 py-1 text-[11px] font-medium text-forest">
+          <span className="inline-block rounded-full bg-ivory px-3 py-1 text-xs font-medium text-forest">
             {active.label}
           </span>
-          <h3 className="font-serif text-2xl text-ink sm:text-3xl">{active.headline}</h3>
+          <h3 className="font-serif text-2xl text-ink sm:text-[32px]">{active.headline}</h3>
           <p className="text-sm leading-relaxed text-stone-600">{active.description}</p>
           <button
             type="button"
             onClick={() => onSelectQuery(active.query)}
-            className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-forest px-5 py-2.5 text-xs font-semibold text-cream transition-smooth hover:bg-sage-700"
+            className="mt-2 inline-flex min-h-[44px] items-center gap-2 rounded-full bg-forest px-6 text-sm font-semibold text-cream transition-smooth hover:bg-sage-700"
           >
-            Explore {active.label.toLowerCase()} sessions <ArrowRight className="h-3.5 w-3.5" />
+            Explore {active.label.toLowerCase()} sessions <ArrowRight className="h-4 w-4" />
           </button>
         </div>
 
         <div className="space-y-2 lg:col-span-5">
-          <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-stone-500">
+          <div className="text-xs font-semibold uppercase tracking-[0.14em] text-stone-500">
             Related practices
           </div>
           {active.practices.map((p) => (
             <div
               key={p}
-              className="rounded-xl border border-linen bg-ivory/60 px-4 py-3 text-sm font-medium text-ink"
+              className="rounded-[14px] border border-linen bg-ivory px-4 py-3 text-sm font-medium text-ink"
             >
               {p}
             </div>
@@ -173,12 +173,12 @@ export function InteractiveDomainsSection({
 
 export function JourneyTimelineSection() {
   return (
-    <section className="space-y-6">
+    <section className="space-y-6 py-10 md:py-16">
       <div>
-        <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-olive">
+        <span className="text-xs font-semibold uppercase tracking-[0.14em] text-olive">
           A rhythm, not a race
         </span>
-        <h2 className="mt-1 font-serif text-3xl text-ink sm:text-4xl">
+        <h2 className="mt-1 font-serif text-3xl text-ink sm:text-[32px]">
           Your journey at Ahoum
         </h2>
         <p className="mt-1.5 max-w-xl text-sm text-stone-600">
@@ -190,16 +190,16 @@ export function JourneyTimelineSection() {
         {JOURNEY_STEPS.map((s, idx) => (
           <div
             key={s.title}
-            className="rounded-2xl border border-linen bg-ivory/60 p-5 transition-smooth hover:border-sage-400 hover:bg-white"
+            className="rounded-[20px] border border-linen bg-ivory p-5 transition-smooth hover:border-olive hover:bg-white"
           >
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-terracotta-500">
+              <span className="text-xs font-semibold uppercase tracking-[0.12em] text-terracotta-500">
                 {s.step}
               </span>
-              <span className="font-serif text-sm text-stone-400">0{idx + 1}</span>
+              <span className="font-serif text-sm text-stone-500">0{idx + 1}</span>
             </div>
             <h3 className="mt-2 font-serif text-2xl text-ink">{s.title}</h3>
-            <p className="mt-1.5 text-xs leading-relaxed text-stone-600">{s.text}</p>
+            <p className="mt-1.5 text-sm leading-relaxed text-stone-600">{s.text}</p>
           </div>
         ))}
       </div>
@@ -211,17 +211,17 @@ export function FaqSection() {
   const [openIdx, setOpenIdx] = useState<number | null>(0);
 
   return (
-    <section className="space-y-6">
+    <section className="space-y-6 py-10 md:py-16">
       <div>
-        <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-olive">
+        <span className="text-xs font-semibold uppercase tracking-[0.14em] text-olive">
           Questions & Clarity
         </span>
-        <h2 className="mt-1 font-serif text-3xl text-ink sm:text-4xl">
+        <h2 className="mt-1 font-serif text-3xl text-ink sm:text-[32px]">
           Frequently asked questions
         </h2>
       </div>
 
-      <div className="divide-y divide-linen overflow-hidden rounded-[1.5rem] border border-linen bg-white shadow-soft">
+      <div className="divide-y divide-linen overflow-hidden rounded-[20px] border border-linen bg-white shadow-soft">
         {FAQS.map((item, idx) => {
           const open = openIdx === idx;
           return (
@@ -230,20 +230,20 @@ export function FaqSection() {
                 type="button"
                 aria-expanded={open}
                 onClick={() => setOpenIdx(open ? null : idx)}
-                className="flex w-full items-center justify-between gap-4 px-6 py-4 text-left transition-smooth hover:bg-ivory/50"
+                className="flex min-h-[56px] w-full items-center justify-between gap-4 px-6 py-4 text-left transition-smooth hover:bg-ivory"
               >
-                <span className="font-serif text-lg font-medium text-ink sm:text-xl">
+                <span className="font-serif text-xl font-medium text-ink">
                   {item.q}
                 </span>
                 <ChevronDown
                   className={cn(
-                    "h-4 w-4 shrink-0 text-stone-500 transition-transform duration-200",
+                    "h-4 w-4 shrink-0 text-stone-500 transition-transform duration-150",
                     open && "rotate-180 text-forest"
                   )}
                 />
               </button>
               {open && (
-                <div className="px-6 pb-5 text-sm leading-relaxed text-stone-600">
+                <div className="animate-enter px-6 pb-5 text-sm leading-relaxed text-stone-600">
                   {item.a}
                 </div>
               )}

@@ -54,11 +54,11 @@ export function NotificationBell() {
         aria-expanded={open}
         aria-haspopup="menu"
         aria-label={`Notifications (${unread} unread)`}
-        className="relative flex h-9 w-9 items-center justify-center rounded-full border border-linen bg-white text-stone-600 shadow-sm transition-smooth hover:border-sage-400 hover:text-ink"
+        className="relative flex h-11 w-11 items-center justify-center rounded-full border border-linen bg-white text-stone-600 shadow-soft transition-smooth hover:border-olive hover:text-ink"
       >
         <Bell className="h-4 w-4" />
         {unread > 0 && (
-          <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-terracotta-500 px-1 text-[10px] font-semibold text-white">
+          <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-terracotta-500 px-1 text-xs font-semibold text-white">
             {unread > 9 ? "9+" : unread}
           </span>
         )}
@@ -67,11 +67,11 @@ export function NotificationBell() {
       {open && (
         <div
           role="menu"
-          className="absolute right-0 mt-2 w-80 overflow-hidden rounded-2xl border border-linen bg-white shadow-lift"
+          className="animate-enter absolute right-0 mt-2 w-80 overflow-hidden rounded-[20px] border border-linen bg-white shadow-lift"
         >
-          <div className="flex items-center justify-between border-b border-ivory px-4 py-2.5">
-            <span className="font-serif text-sm font-medium text-ink">Notifications</span>
-            <span className="text-[11px] text-stone-500">{unread} unread</span>
+          <div className="flex items-center justify-between border-b border-ivory px-4 py-3">
+            <span className="font-serif text-base font-medium text-ink">Notifications</span>
+            <span className="text-xs text-stone-500">{unread} unread</span>
           </div>
           <div className="max-h-80 divide-y divide-ivory overflow-y-auto">
             {isLoading ? (

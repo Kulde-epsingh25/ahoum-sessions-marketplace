@@ -21,8 +21,8 @@ export function HoldCountdown({ expiresAt }: HoldCountdownProps) {
 
   if (remainingMs <= 0) {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-medium text-rose-700">
-        <Clock className="h-3 w-3" />
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-3 py-1 text-xs font-medium text-rose-700">
+        <Clock className="h-3.5 w-3.5" />
         Hold expired — refreshing shortly
       </span>
     );
@@ -33,8 +33,8 @@ export function HoldCountdown({ expiresAt }: HoldCountdownProps) {
   const secs = String(totalSec % 60).padStart(2, "0");
 
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-medium text-amber-800">
-      <Clock className="h-3 w-3" />
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-amber-800">
+      <Clock className="h-3.5 w-3.5" />
       Seat held: {mins}:{secs} left
     </span>
   );

@@ -25,7 +25,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
   const navLinkCls = (active: boolean) =>
     cn(
-      "rounded-full px-3 py-1.5 text-[13px] font-medium transition-smooth",
+      "inline-flex min-h-[44px] items-center rounded-full px-3.5 text-sm font-medium transition-smooth",
       active
         ? "bg-linen/80 text-forest"
         : "text-stone-600 hover:bg-ivory hover:text-ink"
@@ -33,7 +33,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-screen flex-col bg-cream text-ink">
-      <header className="sticky top-0 z-40 border-b border-linen/90 bg-cream/92 backdrop-blur-md">
+      <header className="sticky top-0 z-40 border-b border-linen bg-cream">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
           <Link to="/" aria-label="Ahoum Sessions Home" className="shrink-0">
             <BrandLogo variant="dark" />
@@ -139,13 +139,13 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 <>
                   <Link
                     to="/auth/done"
-                    className="inline-flex h-9 items-center rounded-full border border-stone-300 bg-white px-4 text-xs font-medium text-ink transition-smooth hover:bg-ivory"
+                    className="inline-flex min-h-[44px] items-center rounded-full border border-stone-300 bg-white px-4 text-sm font-medium text-ink transition-smooth hover:bg-ivory"
                   >
                     Sign In
                   </Link>
                   <Link
                     to="/auth/done?mode=signup"
-                    className="inline-flex h-9 items-center rounded-full bg-forest px-5 text-xs font-semibold text-cream shadow-sm transition-smooth hover:bg-sage-700"
+                    className="inline-flex min-h-[44px] items-center rounded-full bg-forest px-5 text-sm font-semibold text-cream shadow-soft transition-smooth hover:bg-sage-700"
                   >
                     Get Started
                   </Link>
@@ -158,7 +158,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           <button
             onClick={() => setMobileOpen((o) => !o)}
             aria-label="Toggle navigation menu"
-            className="rounded-full p-2 text-stone-600 hover:bg-ivory md:hidden"
+            className="flex h-11 w-11 items-center justify-center rounded-full text-stone-600 hover:bg-ivory md:hidden"
           >
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
@@ -237,7 +237,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
             <Link to="/auth/done" className="hover:text-forest">Sign In</Link>
             <a href="/api/docs/" className="hover:text-forest">API Docs</a>
           </div>
-          <div className="text-[11px] text-stone-500">
+          <div className="text-xs text-stone-500">
             © {new Date().getFullYear()} Ahoum Sessions · Privacy-first bookings
           </div>
         </div>

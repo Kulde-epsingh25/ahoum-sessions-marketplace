@@ -43,7 +43,7 @@ export function BrandLogo({ variant = "dark", compact = false, className }: Bran
           </span>
           <span
             className={cn(
-              "mt-0.5 text-[9px] font-medium uppercase tracking-[0.28em]",
+              "mt-0.5 text-xs font-medium uppercase tracking-[0.22em]",
               textSub
             )}
           >

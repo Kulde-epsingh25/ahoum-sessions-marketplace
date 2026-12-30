@@ -13,7 +13,7 @@ export function StatusBadge({ status }: { status: string }) {
   const cls = BADGE_MAP[status] || "bg-stone-100 text-stone-700 border-stone-200";
   return (
     <span
-      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium capitalize ${cls}`}
+      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium capitalize ${cls}`}
     >
       {status.replace("_", " ")}
     </span>

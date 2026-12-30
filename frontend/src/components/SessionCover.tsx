@@ -21,7 +21,7 @@ export function SessionCover({
   const src = !imgFailed && session.image_url ? session.image_url : fallbackPhoto;
 
   return (
-    <div className={cn("relative overflow-hidden bg-ivory", className)}>
+    <div className={cn("relative aspect-[16/10] overflow-hidden bg-ivory", className)}>
       <img
         src={src}
         alt={session.title}
@@ -29,10 +29,10 @@ export function SessionCover({
         onError={() => {
           if (session.image_url && !imgFailed) setImgFailed(true);
         }}
-        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+        className="h-full w-full object-cover transition-transform duration-150 group-hover:scale-[1.03]"
       />
       {showBadge && (
-        <span className="absolute left-3 top-3 rounded-full bg-cream/90 px-2.5 py-0.5 text-[11px] font-medium text-ink shadow-sm backdrop-blur">
+        <span className="absolute left-3 top-3 rounded-full bg-cream px-3 py-1 text-xs font-medium text-ink shadow-soft">
           {category}
         </span>
       )}

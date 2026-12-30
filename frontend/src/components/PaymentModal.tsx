@@ -149,15 +149,15 @@ export function PaymentModal({ booking, onClose, onSuccess }: PaymentModalProps)
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/45 p-4 backdrop-blur-sm"
+      className="animate-overlay fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="payment-modal-title"
     >
-      <div className="w-full max-w-md overflow-hidden rounded-[1.5rem] border border-linen bg-white shadow-lift">
+      <div className="animate-enter w-full max-w-md overflow-hidden rounded-[20px] border border-linen bg-white shadow-lift">
         <div className="flex items-start justify-between border-b border-ivory bg-cream px-6 py-4">
           <div>
-            <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-olive">
+            <span className="text-xs font-semibold uppercase tracking-[0.14em] text-olive">
               {isRealRazorpay ? "Razorpay Checkout" : "Test Mode Payment"}
             </span>
             <h2 id="payment-modal-title" className="mt-0.5 font-serif text-2xl text-ink">
@@ -168,17 +168,17 @@ export function PaymentModal({ booking, onClose, onSuccess }: PaymentModalProps)
             type="button"
             onClick={handleReleaseAndClose}
             aria-label="Cancel and release seat"
-            className="rounded-full p-1.5 text-stone-500 hover:bg-ivory hover:text-ink"
+            className="flex h-11 w-11 items-center justify-center rounded-full text-stone-500 transition-smooth hover:bg-ivory hover:text-ink"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         <div className="space-y-5 p-6">
-          <div className="flex items-center justify-between rounded-xl border border-linen bg-ivory/60 px-4 py-3">
+          <div className="flex items-center justify-between rounded-[14px] border border-linen bg-ivory px-4 py-3">
             <div className="min-w-0">
-              <div className="truncate font-serif text-lg text-ink">{booking.session_title}</div>
-              <div className="text-[11px] text-stone-500">
+              <div className="truncate font-serif text-xl text-ink">{booking.session_title}</div>
+              <div className="text-xs text-stone-500">
                 Seat held for 3 min · leaving releases it
               </div>
             </div>
@@ -195,10 +195,10 @@ export function PaymentModal({ booking, onClose, onSuccess }: PaymentModalProps)
                 type="button"
                 onClick={() => setMethod(id)}
                 className={cn(
-                  "flex w-full items-center gap-3 rounded-xl border px-4 py-3 text-left text-xs font-medium transition-smooth",
+                  "flex min-h-[44px] w-full items-center gap-3 rounded-[14px] border px-4 py-2.5 text-left text-sm font-medium transition-smooth",
                   method === id
-                    ? "border-forest bg-sage-50 text-forest"
-                    : "border-linen bg-white text-stone-700 hover:border-sage-400"
+                    ? "border-forest bg-ivory text-forest"
+                    : "border-linen bg-white text-stone-700 hover:border-olive"
                 )}
               >
                 <Icon className="h-4 w-4 shrink-0" />
@@ -208,15 +208,15 @@ export function PaymentModal({ booking, onClose, onSuccess }: PaymentModalProps)
           </div>
 
           {!isRealRazorpay && (
-            <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-[11px] leading-relaxed text-amber-900">
+            <div className="rounded-[14px] border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-900">
               <strong>Local Dev Mode:</strong> No Razorpay keys are set in <code>.env</code>. This
               simulates a verified payment to test the full booking confirmation, link unlock, and
               notification lifecycle.
             </div>
           )}
 
-          <div className="flex items-center gap-2 text-[11px] text-stone-500">
-            <ShieldCheck className="h-3.5 w-3.5 text-forest" />
+          <div className="flex items-center gap-2 text-xs text-stone-500">
+            <ShieldCheck className="h-4 w-4 shrink-0 text-forest" />
             Secured by HMAC verification & server-side status check
           </div>
 
