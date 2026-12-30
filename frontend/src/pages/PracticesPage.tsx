@@ -78,7 +78,7 @@ export function PracticesPage() {
       {/* Modality switcher tabs */}
       <div className="space-y-3">
         <div
-          className="flex gap-2 overflow-x-auto pb-1"
+          className="scrollbar-none flex gap-2 overflow-x-auto pb-1"
           role="tablist"
           aria-label="Filter practices by modality"
         >

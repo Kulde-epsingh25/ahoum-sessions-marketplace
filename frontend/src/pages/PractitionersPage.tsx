@@ -59,7 +59,7 @@ export function PractitionersPage() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="relative flex-1">
           <Search
-            className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400"
+            className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-500"
             aria-hidden="true"
           />
           <input
@@ -68,7 +68,7 @@ export function PractitionersPage() {
             onChange={(e) => setSearch(e.target.value)}
             aria-label="Search practitioners"
             placeholder="Search by name, modality, or language…"
-            className="min-h-[44px] w-full rounded-full border border-linen bg-white pl-10 pr-4 text-sm text-ink outline-none placeholder:text-stone-400 focus:border-forest"
+            className="min-h-[44px] w-full rounded-full border border-linen bg-white pl-10 pr-4 text-sm text-ink outline-none placeholder:text-stone-500 focus:border-forest"
           />
         </div>
 

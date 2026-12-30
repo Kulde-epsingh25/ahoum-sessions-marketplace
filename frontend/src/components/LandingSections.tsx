@@ -137,13 +137,13 @@ export function InteractiveDomainsSection({
         ))}
       </div>
 
-      <div className="grid grid-cols-1 gap-6 rounded-[20px] border border-linen bg-white p-6 shadow-soft sm:p-8 lg:grid-cols-12 lg:items-center">
-        <div className="space-y-3 lg:col-span-7">
-          <span className="inline-block rounded-full bg-ivory px-3 py-1 text-xs font-medium text-forest">
+      <div className="grid grid-cols-1 gap-8 border-t border-linen pt-8 lg:grid-cols-12 lg:items-start">
+        <div className="space-y-4 lg:col-span-7">
+          <span className="inline-block text-xs font-semibold uppercase tracking-[0.14em] text-olive">
             {active.label}
           </span>
-          <h3 className="font-serif text-2xl text-ink sm:text-[32px]">{active.headline}</h3>
-          <p className="text-sm leading-relaxed text-stone-600">{active.description}</p>
+          <h3 className="font-serif text-3xl text-ink sm:text-4xl">{active.headline}</h3>
+          <p className="max-w-lg text-sm leading-relaxed text-stone-600 sm:text-base">{active.description}</p>
           <button
             type="button"
             onClick={() => onSelectQuery(active.query)}
@@ -157,14 +157,16 @@ export function InteractiveDomainsSection({
           <div className="text-xs font-semibold uppercase tracking-[0.14em] text-stone-500">
             Related practices
           </div>
-          {active.practices.map((p) => (
-            <div
-              key={p}
-              className="rounded-[14px] border border-linen bg-ivory px-4 py-3 text-sm font-medium text-ink"
-            >
-              {p}
-            </div>
-          ))}
+          <ul className="divide-y divide-linen border-y border-linen">
+            {active.practices.map((p) => (
+              <li
+                key={p}
+                className="py-3 text-sm font-medium text-ink"
+              >
+                {p}
+              </li>
+            ))}
+          </ul>
         </div>
       </div>
     </section>
@@ -186,20 +188,17 @@ export function JourneyTimelineSection() {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-6 border-t border-linen pt-8 sm:grid-cols-2 lg:grid-cols-4">
         {JOURNEY_STEPS.map((s, idx) => (
-          <div
-            key={s.title}
-            className="rounded-[20px] border border-linen bg-ivory p-5 transition-smooth hover:border-olive hover:bg-white"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-[0.12em] text-terracotta-500">
+          <div key={s.title} className="space-y-2">
+            <div className="flex items-center justify-between border-b border-linen pb-2">
+              <span className="text-xs font-semibold uppercase tracking-[0.12em] text-brand-clay-text">
                 {s.step}
               </span>
               <span className="font-serif text-sm text-stone-500">0{idx + 1}</span>
             </div>
-            <h3 className="mt-2 font-serif text-2xl text-ink">{s.title}</h3>
-            <p className="mt-1.5 text-sm leading-relaxed text-stone-600">{s.text}</p>
+            <h3 className="font-serif text-2xl text-ink">{s.title}</h3>
+            <p className="text-sm leading-relaxed text-stone-600">{s.text}</p>
           </div>
         ))}
       </div>

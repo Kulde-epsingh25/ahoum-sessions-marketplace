@@ -8,6 +8,29 @@ export default {
         sans: ['"Manrope"', "ui-sans-serif", "system-ui", "sans-serif"],
       },
       colors: {
+        // Semantic design-system tokens (single source of truth)
+        brand: {
+          forest: "#3E493A",
+          olive: "#646B50",
+          sage: "#92947A",
+          clay: "#A87358",
+          "clay-text": "#8E5E46",
+        },
+        surface: {
+          page: "#FAF7F1",
+          section: "#F6F2EA",
+          card: "#FFFFFF",
+        },
+        content: {
+          primary: "#38352F",
+          secondary: "#545047",
+          muted: "#6E695F",
+        },
+        status: {
+          success: "#2F5E43",
+          warning: "#8E5E46",
+          danger: "#8E3F33",
+        },
         ivory: "#F6F2EA",
         cream: "#FAF7F1",
         linen: "#E9E0D2",
@@ -18,7 +41,7 @@ export default {
           100: "#F6F2EA",
           200: "#E9E0D2",
           300: "#C9BBA7",
-          400: "#9A9387",
+          400: "#857E73",
           500: "#6E695F",
           600: "#545047",
           700: "#423E37",
@@ -29,7 +52,6 @@ export default {
         forest: "#3E493A",
         earth: "#423E37",
         ink: "#38352F",
-        charcoal: "#38352F",
         terracotta: {
           50: "#FBF4F0",
           400: "#BC8A71",
@@ -42,8 +64,7 @@ export default {
           200: "#B8C5B3",
           300: "#A8AE96",
           400: "#92947A",
-          500: "#787D64",
-          600: "#3E493A",
+          500: "#6E735A",
           700: "#323B2F",
           800: "#283026",
           900: "#1D231B",

@@ -44,8 +44,8 @@ export function CatalogPage() {
 
   return (
     <div className="space-y-14 sm:space-y-16">
-      {/* 1. Editorial Brand Hero */}
-      <section className="relative overflow-hidden rounded-[20px] border border-linen bg-ivory shadow-soft">
+      {/* 1. Editorial Brand Hero — full-width composition without heavy card framing */}
+      <section className="relative overflow-hidden border-b border-linen bg-ivory">
         {!heroImgFailed && (
           <img
             src={BRAND_IMAGES.heroDesktop}
@@ -110,8 +110,8 @@ export function CatalogPage() {
         </div>
 
         <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
-          {/* Human Practitioners — Available now */}
-          <article className="flex flex-col justify-between rounded-[20px] border border-linen bg-white p-6 shadow-soft">
+          {/* Human Practitioners — crisp photography-friendly surface */}
+          <article className="flex flex-col justify-between border-t-2 border-t-forest bg-white p-6 shadow-soft">
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-ivory px-3 py-1 text-xs font-semibold text-forest">
@@ -133,8 +133,8 @@ export function CatalogPage() {
             </Link>
           </article>
 
-          {/* Guided Practices — Available now */}
-          <article className="flex flex-col justify-between rounded-[20px] border border-linen bg-white p-6 shadow-soft">
+          {/* Guided Practices — botanical sage-tinted surface */}
+          <article className="flex flex-col justify-between border-t-2 border-t-olive bg-sage-50 p-6">
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-ivory px-3 py-1 text-xs font-semibold text-olive">
@@ -156,8 +156,8 @@ export function CatalogPage() {
             </Link>
           </article>
 
-          {/* AI Companion — Preview mode */}
-          <article className="flex flex-col justify-between rounded-[20px] border border-linen bg-ivory p-6">
+          {/* AI Companion — warm ivory editorial surface with deep clay accent */}
+          <article className="flex flex-col justify-between border-t-2 border-t-brand-clay-text bg-ivory p-6">
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-semibold text-forest">

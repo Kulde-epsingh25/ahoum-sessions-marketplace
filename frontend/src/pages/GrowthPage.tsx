@@ -237,7 +237,7 @@ export function GrowthPage() {
               onChange={(e) => setReflPrompt(e.target.value)}
               placeholder="Optional topic or prompt…"
               aria-label="Reflection topic"
-              className="min-h-[44px] w-full rounded-[14px] border border-linen bg-cream px-4 text-sm text-ink outline-none placeholder:text-stone-400 focus:border-forest"
+              className="min-h-[44px] w-full rounded-[14px] border border-linen bg-cream px-4 text-sm text-ink outline-none placeholder:text-stone-500 focus:border-forest"
             />
             <textarea
               rows={4}
@@ -245,7 +245,7 @@ export function GrowthPage() {
               onChange={(e) => setReflBody(e.target.value)}
               placeholder="Write privately for yourself…"
               aria-label="Reflection body"
-              className="w-full rounded-[14px] border border-linen bg-cream px-4 py-3 text-sm text-ink outline-none placeholder:text-stone-400 focus:border-forest"
+              className="w-full rounded-[14px] border border-linen bg-cream px-4 py-3 text-sm text-ink outline-none placeholder:text-stone-500 focus:border-forest"
             />
             <div className="flex items-center justify-between gap-3">
               <span className="text-xs text-stone-500">Stored privately in your account.</span>
@@ -282,7 +282,7 @@ export function GrowthPage() {
                       type="button"
                       onClick={() => deleteReflection.mutate(r.id)}
                       aria-label="Delete reflection"
-                      className="flex h-10 w-10 items-center justify-center rounded-full text-stone-400 hover:bg-ivory hover:text-terracotta-600"
+                      className="flex h-10 w-10 items-center justify-center rounded-full text-stone-500 hover:bg-ivory hover:text-status-danger"
                     >
                       <Trash2 className="h-4 w-4" aria-hidden="true" />
                     </button>
@@ -314,7 +314,7 @@ export function GrowthPage() {
               onChange={(e) => setGoalTitle(e.target.value)}
               placeholder="Add an intention or goal…"
               aria-label="New goal"
-              className="min-h-[44px] flex-1 rounded-full border border-linen bg-white px-4 text-sm text-ink outline-none placeholder:text-stone-400 focus:border-forest"
+              className="min-h-[44px] flex-1 rounded-full border border-linen bg-white px-4 text-sm text-ink outline-none placeholder:text-stone-500 focus:border-forest"
             />
             <Button
               type="submit"
@@ -355,7 +355,7 @@ export function GrowthPage() {
                       type="button"
                       onClick={() => deleteGoal.mutate(g.id)}
                       aria-label="Delete goal"
-                      className="flex h-9 w-9 items-center justify-center rounded-full text-stone-400 hover:bg-ivory hover:text-terracotta-600"
+                      className="flex h-9 w-9 items-center justify-center rounded-full text-stone-500 hover:bg-ivory hover:text-status-danger"
                     >
                       <Trash2 className="h-4 w-4" aria-hidden="true" />
                     </button>

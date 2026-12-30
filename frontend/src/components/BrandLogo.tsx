@@ -11,8 +11,8 @@ interface BrandLogoProps {
  * Reuses semantic brand colors so light/dark variants stay consistent.
  */
 export function BrandLogo({ variant = "dark", compact = false, className }: BrandLogoProps) {
-  const stroke = variant === "light" ? "#FAF7F1" : "#3E493A";
-  const accent = variant === "light" ? "#B8C5B3" : "#A87358";
+  const stroke = variant === "light" ? "var(--bg-page)" : "var(--color-forest)";
+  const accent = variant === "light" ? "var(--color-botanical-mist)" : "var(--color-clay-text)";
   const textPrimary = variant === "light" ? "text-cream" : "text-ink";
   const textSub = variant === "light" ? "text-mist" : "text-stone-500";
 

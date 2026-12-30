@@ -110,7 +110,7 @@ export function ExplorePage() {
         {/* Functional Filter Bar */}
         <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-12">
           <div className="flex items-center rounded-full border border-linen bg-white px-4 py-2 shadow-sm focus-within:border-forest sm:col-span-5">
-            <Search className="mr-2.5 h-4 w-4 shrink-0 text-stone-400" />
+            <Search className="mr-2.5 h-4 w-4 shrink-0 text-stone-500" />
             <input
               type="search"
               aria-label="Search sessions"
@@ -120,7 +120,7 @@ export function ExplorePage() {
                 setPage(1);
               }}
               placeholder="Search breathwork, sound bath, host…"
-              className="w-full bg-transparent text-sm text-ink outline-none placeholder:text-stone-400"
+              className="w-full bg-transparent text-sm text-ink outline-none placeholder:text-stone-500"
             />
           </div>
 

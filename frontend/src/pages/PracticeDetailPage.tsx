@@ -298,7 +298,7 @@ export function PracticeDetailPage() {
                   value={notes[idx] || ""}
                   onChange={(e) => setNotes((prev) => ({ ...prev, [idx]: e.target.value }))}
                   placeholder="Write freely…"
-                  className="w-full rounded-[14px] border border-linen bg-cream px-4 py-3 text-sm text-ink outline-none placeholder:text-stone-400 focus:border-forest"
+                  className="w-full rounded-[14px] border border-linen bg-cream px-4 py-3 text-sm text-ink outline-none placeholder:text-stone-500 focus:border-forest"
                 />
               </div>
             ))}

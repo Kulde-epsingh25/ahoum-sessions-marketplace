@@ -39,13 +39,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
             <BrandLogo variant="dark" />
           </Link>
 
-          {/* Desktop nav */}
+          {/* Desktop nav — 4 focused primary destinations */}
           <nav className="hidden items-center gap-1 md:flex" aria-label="Primary">
-            {user && (
-              <Link to="/journey" className={navLinkCls(location.pathname === "/journey")}>
-                Your Journey
-              </Link>
-            )}
             <Link to="/explore" className={navLinkCls(location.pathname === "/explore")}>
               Explore
             </Link>
@@ -67,24 +62,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
             >
               AI Companion
             </Link>
-            {user && (
-              <Link to="/growth" className={navLinkCls(location.pathname === "/growth")}>
-                My Growth
-              </Link>
-            )}
-            <a href="/#how-it-works" className={navLinkCls(false)}>
-              How It Works
-            </a>
-            {user && (
-              <Link to="/dashboard" className={navLinkCls(location.pathname === "/dashboard")}>
-                My Bookings
-              </Link>
-            )}
-            {user?.role === "creator" && (
-              <Link to="/creator" className={navLinkCls(location.pathname === "/creator")}>
-                Creator Studio
-              </Link>
-            )}
 
             <div className="ml-3 flex items-center gap-2">
               {user ? (
@@ -111,7 +88,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                       <span className="max-w-[120px] truncate text-xs font-medium text-ink">
                         {user.name || user.email}
                       </span>
-                      <ChevronDown className="h-3.5 w-3.5 text-stone-400" />
+                      <ChevronDown className="h-3.5 w-3.5 text-stone-500" />
                     </button>
 
                     {menuOpen && (
@@ -129,12 +106,28 @@ export function Layout({ children }: { children: React.ReactNode }) {
                           </span>
                         </div>
                         <Link
-                          to="/dashboard"
+                          to="/journey"
                           onClick={() => setMenuOpen(false)}
                           className="mt-1 flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-stone-700 hover:bg-ivory"
                         >
+                          <Feather className="h-3.5 w-3.5" />
+                          Your Journey
+                        </Link>
+                        <Link
+                          to="/growth"
+                          onClick={() => setMenuOpen(false)}
+                          className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-stone-700 hover:bg-ivory"
+                        >
+                          <Compass className="h-3.5 w-3.5" />
+                          My Growth
+                        </Link>
+                        <Link
+                          to="/dashboard"
+                          onClick={() => setMenuOpen(false)}
+                          className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-stone-700 hover:bg-ivory"
+                        >
                           <CalendarDays className="h-3.5 w-3.5" />
-                          My Mindful Space
+                          My Bookings
                         </Link>
                         {user.role === "creator" && (
                           <Link

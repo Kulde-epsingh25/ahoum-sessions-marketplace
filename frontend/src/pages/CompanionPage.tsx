@@ -216,7 +216,7 @@ export function CompanionPage() {
                       type="button"
                       onClick={() => deleteConv.mutate(c.id)}
                       aria-label={`Delete ${c.title}`}
-                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-stone-400 transition-smooth hover:bg-ivory hover:text-terracotta-600"
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-stone-500 transition-smooth hover:bg-ivory hover:text-status-danger"
                     >
                       <Trash2 className="h-4 w-4" aria-hidden="true" />
                     </button>
@@ -311,7 +311,7 @@ export function CompanionPage() {
               placeholder="Write what is on your mind…"
               aria-label="Message to AI Companion"
               disabled={sendMessage.isPending}
-              className="min-h-[44px] flex-1 rounded-full border border-linen bg-white px-4 text-sm text-ink outline-none placeholder:text-stone-400 focus:border-forest"
+              className="min-h-[44px] flex-1 rounded-full border border-linen bg-white px-4 text-sm text-ink outline-none placeholder:text-stone-500 focus:border-forest"
             />
             <Button
               type="submit"

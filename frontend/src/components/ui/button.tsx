@@ -4,16 +4,16 @@ import { Loader2 } from "lucide-react";
 import { cn } from "../../lib/utils";
 
 const buttonVariants = cva(
-  "group relative inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full font-medium transition-smooth focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest disabled:pointer-events-none disabled:opacity-55 active:scale-[0.98]",
+  "group relative inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full font-medium transition-smooth focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest disabled:pointer-events-none disabled:border-linen disabled:bg-linen disabled:text-stone-500 disabled:shadow-none active:scale-[0.98]",
   {
     variants: {
       variant: {
         primary: "bg-forest text-cream shadow-soft hover:bg-sage-700",
         secondary: "border border-linen bg-ivory text-ink hover:bg-linen",
         outline: "border border-stone-300 bg-white text-ink hover:border-olive hover:bg-ivory",
-        ghost: "text-stone-600 hover:bg-ivory hover:text-ink",
-        danger: "border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100",
-        link: "rounded-none bg-transparent px-0 text-forest underline-offset-4 hover:underline active:scale-100",
+        ghost: "text-stone-600 hover:bg-ivory hover:text-ink disabled:bg-transparent",
+        danger: "border border-status-danger/30 bg-terracotta-50 text-status-danger hover:bg-status-danger/10",
+        link: "rounded-none bg-transparent px-0 text-forest underline-offset-4 hover:underline active:scale-100 disabled:bg-transparent",
       },
       size: {
         sm: "h-9 px-4 text-xs",

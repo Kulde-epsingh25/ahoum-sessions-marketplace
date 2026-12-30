@@ -15,11 +15,16 @@
   --color-forest: #3e493a;
   --color-ink: #38352f;
   --color-clay: #a87358;
+  --color-clay-text: #8e5e46;
   --color-botanical-mist: #b8c5b3;
 
   --text-primary: #38352f;
-  --text-secondary: #6e695f;
-  --text-muted: #9a9387;
+  --text-secondary: #545047;
+  --text-muted: #6e695f;
+
+  --status-success: #2f5e43;
+  --status-warning: #8e5e46;
+  --status-danger: #8e3f33;
 
   --border-default: rgba(56, 53, 47, 0.12);
   --border-subtle: rgba(56, 53, 47, 0.07);
@@ -102,6 +107,13 @@
 
 .animate-draw-check {
   animation: ahoum-draw-check 350ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.scrollbar-none {
+  scrollbar-width: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
