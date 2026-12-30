@@ -44,48 +44,73 @@ export function CatalogPage() {
 
   return (
     <div className="space-y-14 sm:space-y-16">
-      {/* 1. Editorial Brand Hero — full-width composition without heavy card framing */}
+      {/* 1. Editorial Brand Hero — full-scale living animated backdrop */}
       <section className="relative overflow-hidden border-b border-linen bg-ivory">
         {!heroImgFailed && (
           <img
             src={BRAND_IMAGES.heroDesktop}
             alt="Peaceful sunrise meditation overlooking misty mountains"
             onError={() => setHeroImgFailed(true)}
-            className="pointer-events-none absolute inset-0 h-full w-full object-cover object-right opacity-85"
+            className="animate-kenburns pointer-events-none absolute inset-0 h-full w-full object-cover object-right opacity-85"
           />
         )}
+
+        {/* Ambient drifting botanical & warm-sun orbs */}
+        <div
+          aria-hidden="true"
+          className="animate-drift-slow pointer-events-none absolute -left-24 -top-28 h-[420px] w-[420px] rounded-full bg-mist/40 blur-3xl sm:h-[540px] sm:w-[540px]"
+        />
+        <div
+          aria-hidden="true"
+          className="animate-drift-reverse pointer-events-none absolute -bottom-32 right-0 h-[380px] w-[380px] rounded-full bg-terracotta-400/25 blur-3xl sm:h-[520px] sm:w-[520px]"
+        />
+
+        {/* Large concentric breath rings */}
+        <div
+          aria-hidden="true"
+          className="animate-breath-ring pointer-events-none absolute left-[72%] top-1/2 h-[360px] w-[360px] rounded-full border border-forest/15 sm:h-[560px] sm:w-[560px]"
+        />
+        <div
+          aria-hidden="true"
+          className="animate-breath-ring-delayed pointer-events-none absolute left-[72%] top-1/2 h-[240px] w-[240px] rounded-full border border-olive/20 sm:h-[380px] sm:w-[380px]"
+        />
+
         <div
           className={cn(
             "pointer-events-none absolute inset-0",
             heroImgFailed
-              ? "bg-ivory"
-              : "bg-gradient-to-r from-cream via-cream/85 to-cream/20"
+              ? "bg-ivory/60"
+              : "bg-gradient-to-r from-cream via-cream/80 to-cream/15"
           )}
         />
 
-        <div className="relative px-6 py-12 sm:px-12 sm:py-16 lg:py-20">
-          <div className="max-w-xl">
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.2em] text-olive">
+        <div className="relative px-5 py-14 sm:px-10 sm:py-20 lg:px-14 lg:py-24">
+          <div className="max-w-2xl">
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.22em] text-olive">
               <Feather className="h-3.5 w-3.5" aria-hidden="true" />
               Your journey, your way
             </span>
-            <h1 className="mt-4 font-serif text-4xl font-medium leading-[1.06] text-ink sm:text-6xl">
+            <h1 className="mt-4 font-serif text-5xl font-semibold leading-[1.03] tracking-tight text-ink sm:text-6xl lg:text-7xl">
               Understand yourself.{" "}
-              <em className="font-normal italic text-forest">Find your direction.</em>
+              <em className="font-medium italic text-forest">Find your direction.</em>
             </h1>
-            <p className="mt-4 max-w-md text-sm leading-relaxed text-stone-700 sm:text-base">
+            <p className="mt-5 max-w-xl text-base leading-relaxed text-stone-700 sm:text-lg">
               One connected space bringing together live human practitioners, self-guided practices,
               and thoughtful reflection—built to move at your own pace.
             </p>
 
-            <div className="mt-7 flex flex-wrap items-center gap-3">
-              <Link to={user ? "/journey" : "/auth/done?mode=signup"}>
-                <Button size="lg" rightIcon={<ArrowRight className="h-4 w-4" aria-hidden="true" />}>
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+              <Link to={user ? "/journey" : "/auth/done?mode=signup"} className="w-full sm:w-auto">
+                <Button
+                  size="lg"
+                  className="w-full sm:w-auto"
+                  rightIcon={<ArrowRight className="h-4 w-4" aria-hidden="true" />}
+                >
                   Begin your journey
                 </Button>
               </Link>
-              <Link to="/explore">
-                <Button variant="outline" size="lg" className="bg-white">
+              <Link to="/explore" className="w-full sm:w-auto">
+                <Button variant="outline" size="lg" className="w-full bg-white sm:w-auto">
                   Explore experiences
                 </Button>
               </Link>

@@ -155,7 +155,7 @@ export function AuthDonePage() {
   };
 
   return (
-    <div className="mx-auto my-4 grid max-w-4xl overflow-hidden rounded-[1.75rem] border border-sand-200 bg-white shadow-lift lg:grid-cols-12">
+    <div className="mx-auto my-4 grid max-w-4xl overflow-hidden rounded-[20px] border border-linen bg-white shadow-lift lg:grid-cols-12">
       {/* Editorial Left Panel */}
       <aside className="relative hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-sage-800 via-sage-700 to-sage-900 p-10 text-ivory lg:col-span-5 lg:flex">
         <svg
@@ -197,10 +197,10 @@ export function AuthDonePage() {
       <div className="p-7 sm:p-10 lg:col-span-7">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <h1 className="font-serif text-2xl text-charcoal sm:text-3xl">
+            <h1 className="font-serif text-3xl font-semibold text-ink sm:text-4xl">
               {mode === "login" ? "Welcome back" : "Create your account"}
             </h1>
-            <p className="mt-1 text-xs text-stone-500">
+            <p className="mt-1 text-sm text-stone-600">
               {mode === "login"
                 ? "Sign in to manage your bookings and live sessions."
                 : "Join Ahoum to book or host mindful gatherings."}
@@ -209,7 +209,7 @@ export function AuthDonePage() {
         </div>
 
         {/* Mode Switcher */}
-        <div className="mt-6 grid grid-cols-2 rounded-full bg-sand-100 p-1 text-xs font-medium">
+        <div className="mt-6 grid grid-cols-2 rounded-full bg-ivory p-1 text-xs font-semibold">
           {(["login", "register"] as const).map((m) => (
             <button
               key={m}
@@ -219,8 +219,8 @@ export function AuthDonePage() {
                 setError(null);
               }}
               className={cn(
-                "rounded-full py-2 transition-smooth",
-                mode === m ? "bg-white text-sage-800 shadow-sm" : "text-stone-600 hover:text-charcoal"
+                "min-h-[40px] rounded-full transition-smooth",
+                mode === m ? "bg-white text-forest shadow-soft" : "text-stone-600 hover:text-ink"
               )}
             >
               {m === "login" ? "Sign in" : "Create account"}
@@ -229,33 +229,33 @@ export function AuthDonePage() {
         </div>
 
         {error && (
-          <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800">
+          <div className="mt-4 rounded-[14px] border border-status-danger/30 bg-terracotta-50 px-3.5 py-2.5 text-xs font-medium text-status-danger">
             {error}
           </div>
         )}
 
-        {/* OAuth Providers */}
+        {/* OAuth Providers — always high-contrast, never hover-only */}
         <div className="mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
           <a
             href="/api/auth/google/start"
-            className="flex h-10 items-center justify-center gap-2 rounded-full border border-sand-300 bg-white px-4 text-xs font-medium text-charcoal shadow-sm transition-smooth hover:border-sage-400 hover:bg-sand-50"
+            className="flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-stone-300 bg-white px-4 text-sm font-semibold text-ink shadow-soft transition-smooth hover:border-olive hover:bg-ivory active:scale-[0.98]"
           >
             <GoogleIcon />
             Google
           </a>
           <a
             href="/api/auth/github/start"
-            className="flex h-10 items-center justify-center gap-2 rounded-full border border-sand-300 bg-charcoal px-4 text-xs font-medium text-white shadow-sm transition-smooth hover:bg-stone-800"
+            className="flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-ink bg-ink px-4 text-sm font-semibold text-cream shadow-soft transition-smooth hover:bg-forest hover:border-forest active:scale-[0.98]"
           >
             <GitHubIcon />
             GitHub
           </a>
         </div>
 
-        <div className="my-5 flex items-center gap-3 text-[11px] uppercase tracking-[0.14em] text-stone-400">
-          <span className="h-px flex-1 bg-sand-200" />
+        <div className="my-5 flex items-center gap-3 text-xs uppercase tracking-[0.14em] text-stone-500">
+          <span className="h-px flex-1 bg-linen" />
           or continue with email
-          <span className="h-px flex-1 bg-sand-200" />
+          <span className="h-px flex-1 bg-linen" />
         </div>
 
         {/* Email / Password Forms */}
@@ -401,7 +401,7 @@ export function AuthDonePage() {
         {/* Security Note & Discreet Local Dev Shortcut */}
         <div className="mt-6 flex items-center justify-between border-t border-sand-100 pt-4 text-[11px] text-stone-500">
           <span className="inline-flex items-center gap-1">
-            <Lock className="h-3 w-3 text-sage-600" />
+            <Lock className="h-3.5 w-3.5 text-forest" />
             Protected by HttpOnly JWT rotation
           </span>
           <button

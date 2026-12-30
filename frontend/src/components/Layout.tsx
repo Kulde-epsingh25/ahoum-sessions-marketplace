@@ -254,7 +254,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
         )}
       </header>
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-8">{children}</main>
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:py-10">
+        <div key={location.pathname} className="animate-page-enter">
+          {children}
+        </div>
+      </main>
 
       <footer className={cn("border-t border-linen bg-ivory py-10", user ? "pb-24 md:pb-10" : "")}>
         <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 px-4 sm:flex-row sm:items-center sm:px-6">
