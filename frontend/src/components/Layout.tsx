@@ -61,6 +61,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
             >
               Practices
             </Link>
+            <Link
+              to="/companion"
+              className={navLinkCls(location.pathname === "/companion")}
+            >
+              AI Companion
+            </Link>
             <a href="/#how-it-works" className={navLinkCls(false)}>
               How It Works
             </a>
@@ -195,6 +201,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
               </Link>
               <Link to="/practices" onClick={() => setMobileOpen(false)} className="rounded-xl px-3 py-2 text-sm font-medium hover:bg-ivory">
                 Practices
+              </Link>
+              <Link to="/companion" onClick={() => setMobileOpen(false)} className="rounded-xl px-3 py-2 text-sm font-medium hover:bg-ivory">
+                AI Companion
               </Link>
               <a href="/#how-it-works" onClick={() => setMobileOpen(false)} className="rounded-xl px-3 py-2 text-sm font-medium hover:bg-ivory">
                 How It Works

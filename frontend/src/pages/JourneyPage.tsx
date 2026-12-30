@@ -5,7 +5,6 @@ import {
   Calendar,
   Compass,
   Feather,
-  MessageCircle,
   Sparkles,
   Users,
 } from "lucide-react";
@@ -126,7 +125,7 @@ export function JourneyPage() {
             </Link>
           </div>
 
-          {/* AI Companion — Roadmap */}
+          {/* AI Companion — Preview */}
           <div className="flex flex-col justify-between rounded-[20px] border border-linen bg-ivory p-6">
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-2">
@@ -134,7 +133,7 @@ export function JourneyPage() {
                   <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                   AI-powered
                 </span>
-                <span className="text-xs font-medium text-stone-500">Phase 4</span>
+                <span className="text-xs font-medium text-olive">Preview</span>
               </div>
               <h3 className="font-serif text-2xl font-medium text-ink">AI Companion</h3>
               <p className="text-sm leading-relaxed text-stone-600">
@@ -142,10 +141,11 @@ export function JourneyPage() {
                 help you organize thoughts between sessions.
               </p>
             </div>
-            <span className="mt-5 inline-flex min-h-[44px] items-center gap-2 text-xs font-medium text-stone-500">
-              <MessageCircle className="h-4 w-4" aria-hidden="true" />
-              Model integration planned next
-            </span>
+            <Link to="/companion" className="mt-5 inline-block">
+              <Button variant="outline" size="md" rightIcon={<ArrowRight className="h-4 w-4" />}>
+                Start conversation
+              </Button>
+            </Link>
           </div>
         </div>
       </section>

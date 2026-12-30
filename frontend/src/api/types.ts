@@ -110,6 +110,31 @@ export interface PracticeItem {
   user_last_completed_at: string | null;
 }
 
+export interface ConversationMessage {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  provider: string;
+  safety_flagged: boolean;
+  created_at: string;
+}
+
+export interface ConversationSummary {
+  id: string;
+  title: string;
+  message_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ConversationDetail {
+  id: string;
+  title: string;
+  messages: ConversationMessage[];
+  created_at: string;
+  updated_at: string;
+}
+
 export function formatPrice(paise: number): string {
   if (paise <= 0) return "Free";
   return `₹${(paise / 100).toFixed(0)}`;
