@@ -24,6 +24,7 @@ import {
 } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { StatusBadge } from "../components/StatusBadge";
+import { PractitionerProfileCard } from "../components/PractitionerProfileCard";
 import { Button } from "../components/ui/button";
 import { DateTimeField, Input, PriceField, Select, Textarea } from "../components/ui/form-fields";
 import { Skeleton } from "../components/ui/skeleton";
@@ -428,6 +429,8 @@ export function CreatorDashboardPage() {
           </form>
         </aside>
       </div>
+
+      <PractitionerProfileCard />
     </div>
   );
 }
