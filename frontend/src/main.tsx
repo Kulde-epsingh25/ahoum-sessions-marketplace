@@ -11,6 +11,7 @@ import { CatalogPage } from "./pages/CatalogPage";
 import { ExplorePage } from "./pages/ExplorePage";
 import { SessionDetailPage } from "./pages/SessionDetailPage";
 import { AuthDonePage } from "./pages/AuthDonePage";
+import { JourneyPage } from "./pages/JourneyPage";
 import { UserDashboardPage } from "./pages/UserDashboardPage";
 import { CreatorDashboardPage } from "./pages/CreatorDashboardPage";
 import "./index.css";
@@ -62,6 +63,7 @@ createRoot(document.getElementById("root")!).render(
                   <Layout>
                     <Routes>
                       <Route path="/" element={<CatalogPage />} />
+                      <Route path="/journey" element={<JourneyPage />} />
                       <Route path="/explore" element={<ExplorePage />} />
                       <Route path="/sessions/:id" element={<SessionDetailPage />} />
                       <Route path="/dashboard" element={<UserDashboardPage />} />

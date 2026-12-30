@@ -89,6 +89,21 @@
   animation: ahoum-overlay 350ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+@keyframes ahoum-draw-check {
+  from {
+    stroke-dashoffset: 34;
+    opacity: 0.4;
+  }
+  to {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+.animate-draw-check {
+  animation: ahoum-draw-check 350ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .transition-smooth,
   * {

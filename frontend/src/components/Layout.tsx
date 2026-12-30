@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { CalendarDays, ChevronDown, LayoutDashboard, LogOut, Menu, X } from "lucide-react";
+import { CalendarDays, ChevronDown, Compass, Feather, LayoutDashboard, LogOut, Menu, X } from "lucide-react";
 import { useAuth } from "../auth/AuthContext";
 import { cn, getInitials } from "../lib/utils";
 import { BrandLogo } from "./BrandLogo";
@@ -41,12 +41,14 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
           {/* Desktop nav */}
           <nav className="hidden items-center gap-1 md:flex" aria-label="Primary">
+            {user && (
+              <Link to="/journey" className={navLinkCls(location.pathname === "/journey")}>
+                Your Journey
+              </Link>
+            )}
             <Link to="/explore" className={navLinkCls(location.pathname === "/explore")}>
               Explore
             </Link>
-            <a href="/#categories" className={navLinkCls(false)}>
-              Categories
-            </a>
             <a href="/#how-it-works" className={navLinkCls(false)}>
               How It Works
             </a>
@@ -168,12 +170,14 @@ export function Layout({ children }: { children: React.ReactNode }) {
         {mobileOpen && (
           <div className="border-t border-linen bg-white px-4 py-3 md:hidden">
             <div className="flex flex-col gap-1.5">
+              {user && (
+                <Link to="/journey" onClick={() => setMobileOpen(false)} className="rounded-xl px-3 py-2 text-sm font-medium hover:bg-ivory">
+                  Your Journey
+                </Link>
+              )}
               <Link to="/explore" onClick={() => setMobileOpen(false)} className="rounded-xl px-3 py-2 text-sm font-medium hover:bg-ivory">
                 Explore
               </Link>
-              <a href="/#categories" onClick={() => setMobileOpen(false)} className="rounded-xl px-3 py-2 text-sm font-medium hover:bg-ivory">
-                Categories
-              </a>
               <a href="/#how-it-works" onClick={() => setMobileOpen(false)} className="rounded-xl px-3 py-2 text-sm font-medium hover:bg-ivory">
                 How It Works
               </a>
@@ -222,26 +226,84 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-8">{children}</main>
 
-      <footer className="border-t border-linen bg-ivory py-10">
+      <footer className={cn("border-t border-linen bg-ivory py-10", user ? "pb-24 md:pb-10" : "")}>
         <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 px-4 sm:flex-row sm:items-center sm:px-6">
           <div>
             <BrandLogo variant="dark" />
             <p className="mt-2 max-w-xs font-serif text-sm italic text-stone-500">
-              “Find your way back to yourself.”
+              “Understand yourself. Find your direction. Grow with intention.”
             </p>
           </div>
           <div className="flex flex-wrap gap-5 text-xs font-medium text-stone-600">
-            <Link to="/" className="hover:text-forest">Explore</Link>
-            <a href="/#categories" className="hover:text-forest">Categories</a>
-            <a href="/#how-it-works" className="hover:text-forest">How It Works</a>
+            <Link to="/explore" className="hover:text-forest">Explore</Link>
+            <a href="/#pillars" className="hover:text-forest">How Ahoum Works</a>
+            <Link to="/journey" className="hover:text-forest">Your Journey</Link>
             <Link to="/auth/done" className="hover:text-forest">Sign In</Link>
             <a href="/api/docs/" className="hover:text-forest">API Docs</a>
           </div>
           <div className="text-xs text-stone-500">
-            © {new Date().getFullYear()} Ahoum Sessions · Privacy-first bookings
+            © {new Date().getFullYear()} Ahoum · Privacy-first bookings
           </div>
         </div>
       </footer>
+
+      {/* Compact mobile bottom navigation for authenticated users */}
+      {user && (
+        <nav
+          aria-label="Mobile quick navigation"
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-linen bg-white md:hidden"
+        >
+          <div
+            className={cn(
+              "mx-auto grid max-w-md",
+              user.role === "creator" ? "grid-cols-4" : "grid-cols-3"
+            )}
+          >
+            <Link
+              to="/journey"
+              className={cn(
+                "flex min-h-[56px] flex-col items-center justify-center gap-1 text-xs font-medium",
+                location.pathname === "/journey" ? "text-forest" : "text-stone-500"
+              )}
+            >
+              <Feather className="h-4 w-4" aria-hidden="true" />
+              <span>Journey</span>
+            </Link>
+            <Link
+              to="/explore"
+              className={cn(
+                "flex min-h-[56px] flex-col items-center justify-center gap-1 text-xs font-medium",
+                location.pathname === "/explore" ? "text-forest" : "text-stone-500"
+              )}
+            >
+              <Compass className="h-4 w-4" aria-hidden="true" />
+              <span>Explore</span>
+            </Link>
+            <Link
+              to="/dashboard"
+              className={cn(
+                "flex min-h-[56px] flex-col items-center justify-center gap-1 text-xs font-medium",
+                location.pathname === "/dashboard" ? "text-forest" : "text-stone-500"
+              )}
+            >
+              <CalendarDays className="h-4 w-4" aria-hidden="true" />
+              <span>Bookings</span>
+            </Link>
+            {user.role === "creator" && (
+              <Link
+                to="/creator"
+                className={cn(
+                  "flex min-h-[56px] flex-col items-center justify-center gap-1 text-xs font-medium",
+                  location.pathname === "/creator" ? "text-forest" : "text-stone-500"
+                )}
+              >
+                <LayoutDashboard className="h-4 w-4" aria-hidden="true" />
+                <span>Studio</span>
+              </Link>
+            )}
+          </div>
+        </nav>
+      )}
     </div>
   );
 }

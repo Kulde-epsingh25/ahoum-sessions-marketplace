@@ -1,9 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import {
   ArrowRight,
-  BookOpen,
   Calendar,
   CheckCircle2,
   Clock,
@@ -11,479 +10,329 @@ import {
   Feather,
   HeartHandshake,
   MessageCircle,
-  Music,
-  Search,
   ShieldCheck,
   Sparkles,
-  Sun,
-  Wind,
+  Users,
   Zap,
 } from "lucide-react";
 import { apiFetch } from "../api/client";
 import { formatLocalDateTime, formatPrice, type Paginated, type SessionItem } from "../api/types";
+import { useAuth } from "../auth/AuthContext";
 import { BRAND_IMAGES } from "../lib/images";
-import { CATEGORY_OPTIONS, inferSessionCategory, type CategoryFilter } from "../lib/media";
 import { cn, formatDuration, getInitials } from "../lib/utils";
 import {
   FaqSection,
   InteractiveDomainsSection,
   JourneyTimelineSection,
 } from "../components/LandingSections";
+import { ErrorState } from "../components/ErrorState";
 import { SessionCover } from "../components/SessionCover";
-import { Skeleton } from "../components/ui/skeleton";
 import { Button } from "../components/ui/button";
-
-type SortKey = "soonest" | "price_asc" | "seats_desc";
-
-const CATEGORY_CARDS: { label: CategoryFilter; display: string; icon: typeof Wind }[] = [
-  { label: "Meditation", display: "Meditation", icon: Sun },
-  { label: "Breathwork", display: "Breathwork", icon: Wind },
-  { label: "Sound Healing", display: "Sound Healing", icon: Music },
-  { label: "Journaling", display: "Journaling", icon: BookOpen },
-  { label: "All", display: "All Sessions", icon: Compass },
-];
+import { SessionCardSkeleton } from "../components/ui/skeleton";
 
 export function CatalogPage() {
-  const [params, setParams] = useSearchParams();
-  const initialQ = params.get("q") || "";
-  const initialCat = (params.get("category") as CategoryFilter) || "All";
-  const initialFormat = params.get("format") || "";
-  const initialPage = Number(params.get("page") || "1") || 1;
-
-  const [rawSearch, setRawSearch] = useState(initialQ);
-  const [debouncedSearch, setDebouncedSearch] = useState(initialQ);
-  const [category, setCategory] = useState<CategoryFilter>(
-    CATEGORY_OPTIONS.includes(initialCat) ? initialCat : "All"
-  );
-  const [sessionFormat, setSessionFormat] = useState<string>(initialFormat);
-  const [sortBy, setSortBy] = useState<SortKey>("soonest");
-  const [page, setPage] = useState(initialPage);
+  const { user } = useAuth();
+  const navigate = useNavigate();
   const [heroImgFailed, setHeroImgFailed] = useState(false);
 
-  useEffect(() => {
-    const t = setTimeout(() => {
-      setDebouncedSearch(rawSearch.trim());
-      setPage(1);
-    }, 250);
-    return () => clearTimeout(t);
-  }, [rawSearch]);
-
-  useEffect(() => {
-    const next = new URLSearchParams();
-    if (debouncedSearch) next.set("q", debouncedSearch);
-    if (category !== "All") next.set("category", category);
-    if (sessionFormat) next.set("format", sessionFormat);
-    if (page > 1) next.set("page", String(page));
-    setParams(next, { replace: true });
-  }, [debouncedSearch, category, sessionFormat, page, setParams]);
-
-  const { data, isLoading, isFetching, isError, refetch } = useQuery({
-    queryKey: ["sessions", debouncedSearch, sessionFormat, page],
-    queryFn: ({ signal }) => {
-      const qs = new URLSearchParams({ page: String(page) });
-      if (debouncedSearch) qs.set("q", debouncedSearch);
-      if (sessionFormat) qs.set("format", sessionFormat);
-      return apiFetch<Paginated<SessionItem>>(`/api/sessions?${qs.toString()}`, { signal });
-    },
-    placeholderData: keepPreviousData,
+  const { data, isLoading, isError, refetch } = useQuery({
+    queryKey: ["sessions-featured"],
+    queryFn: ({ signal }) => apiFetch<Paginated<SessionItem>>("/api/sessions?page=1", { signal }),
   });
 
-  const visibleSessions = useMemo(() => {
-    const base = data?.results || [];
-    const filtered =
-      category === "All"
-        ? base
-        : base.filter((s) => inferSessionCategory(s) === category);
-
-    const sorted = [...filtered];
-    if (sortBy === "price_asc") {
-      sorted.sort((a, b) => a.price_paise - b.price_paise);
-    } else if (sortBy === "seats_desc") {
-      sorted.sort((a, b) => b.seats_available - a.seats_available);
-    }
-    return sorted;
-  }, [data, category, sortBy]);
-
-  const resetAllFilters = () => {
-    setRawSearch("");
-    setDebouncedSearch("");
-    setCategory("All");
-    setSessionFormat("");
-    setPage(1);
-  };
+  const featuredSessions = (data?.results || []).slice(0, 3);
 
   return (
-    <div className="space-y-12">
-      {/* Editorial Hero + Floating Discovery Bar */}
-      <div className="relative">
-        <section className="relative overflow-hidden rounded-[1.75rem] border border-linen bg-gradient-to-br from-ivory via-cream to-linen shadow-soft">
-          {!heroImgFailed && (
-            <img
-              src={BRAND_IMAGES.heroDesktop}
-              alt="Peaceful sunrise meditation overlooking misty mountains"
-              onError={() => setHeroImgFailed(true)}
-              className="pointer-events-none absolute inset-0 h-full w-full object-cover object-right opacity-85"
-            />
-          )}
-          <div
-            className={cn(
-              "pointer-events-none absolute inset-0",
-              heroImgFailed
-                ? "bg-gradient-to-br from-ivory via-cream to-sage-100/70"
-                : "bg-gradient-to-r from-cream/95 via-cream/80 to-cream/15"
-            )}
+    <div className="space-y-14 sm:space-y-16">
+      {/* 1. Editorial Brand Hero */}
+      <section className="relative overflow-hidden rounded-[20px] border border-linen bg-ivory shadow-soft">
+        {!heroImgFailed && (
+          <img
+            src={BRAND_IMAGES.heroDesktop}
+            alt="Peaceful sunrise meditation overlooking misty mountains"
+            onError={() => setHeroImgFailed(true)}
+            className="pointer-events-none absolute inset-0 h-full w-full object-cover object-right opacity-85"
           />
+        )}
+        <div
+          className={cn(
+            "pointer-events-none absolute inset-0",
+            heroImgFailed
+              ? "bg-ivory"
+              : "bg-gradient-to-r from-cream via-cream/85 to-cream/20"
+          )}
+        />
 
-          <div className="relative px-6 py-12 sm:px-12 sm:py-16 lg:py-20">
-            <div className="max-w-xl">
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.2em] text-olive">
-                <Feather className="h-3.5 w-3.5" />
-                Make room for stillness
-              </span>
-              <h1 className="mt-4 font-serif text-4xl font-medium leading-[1.05] text-ink sm:text-6xl">
-                Discover. Practice. <em className="font-normal italic text-forest">Transform.</em>
-              </h1>
-              <p className="mt-4 max-w-md text-sm leading-relaxed text-stone-600 sm:text-[15px]">
-                Explore live breathwork, meditation, sound healing, and mindful journaling sessions
-                guided by thoughtful practitioners.
-              </p>
+        <div className="relative px-6 py-12 sm:px-12 sm:py-16 lg:py-20">
+          <div className="max-w-xl">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.2em] text-olive">
+              <Feather className="h-3.5 w-3.5" aria-hidden="true" />
+              Your journey, your way
+            </span>
+            <h1 className="mt-4 font-serif text-4xl font-medium leading-[1.06] text-ink sm:text-6xl">
+              Understand yourself.{" "}
+              <em className="font-normal italic text-forest">Find your direction.</em>
+            </h1>
+            <p className="mt-4 max-w-md text-sm leading-relaxed text-stone-700 sm:text-base">
+              One connected space bringing together live human practitioners, self-guided practices,
+              and thoughtful reflection—built to move at your own pace.
+            </p>
 
-              <div className="mt-7 flex flex-wrap items-center gap-3">
-                <a
-                  href="#sessions"
-                  className="inline-flex h-11 items-center gap-2 rounded-full bg-forest px-6 text-xs font-semibold text-cream shadow-sm transition-smooth hover:bg-sage-700"
-                >
-                  Explore Sessions <ArrowRight className="h-3.5 w-3.5" />
-                </a>
-                <a
-                  href="#how-it-works"
-                  className="inline-flex h-11 items-center rounded-full border border-stone-300 bg-white/80 px-5 text-xs font-medium text-ink backdrop-blur-sm transition-smooth hover:bg-white"
-                >
-                  Discover Our Approach
-                </a>
-              </div>
+            <div className="mt-7 flex flex-wrap items-center gap-3">
+              <Link to={user ? "/journey" : "/auth/done?mode=signup"}>
+                <Button size="lg" rightIcon={<ArrowRight className="h-4 w-4" aria-hidden="true" />}>
+                  Begin your journey
+                </Button>
+              </Link>
+              <Link to="/explore">
+                <Button variant="outline" size="lg" className="bg-white">
+                  Explore experiences
+                </Button>
+              </Link>
             </div>
           </div>
-        </section>
-
-        {/* Floating Multi-Field Discovery Bar */}
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            setDebouncedSearch(rawSearch.trim());
-            setPage(1);
-            document.getElementById("sessions")?.scrollIntoView({ behavior: "smooth" });
-          }}
-          className="relative z-10 mx-auto -mt-7 max-w-5xl px-3 sm:px-6"
-        >
-          <div className="grid grid-cols-1 gap-2.5 rounded-2xl border border-linen bg-white p-2.5 shadow-lift sm:grid-cols-12 sm:items-center sm:rounded-full sm:p-2">
-            <div className="flex items-center px-3 sm:col-span-5">
-              <Search className="mr-2.5 h-4 w-4 shrink-0 text-stone-400" />
-              <input
-                id="catalog-search"
-                name="q"
-                aria-label="Search sessions"
-                value={rawSearch}
-                onChange={(e) => setRawSearch(e.target.value)}
-                placeholder="What would you like to explore?"
-                className="w-full bg-transparent text-sm text-ink outline-none placeholder:text-stone-400"
-              />
-            </div>
-
-            <select
-              id="catalog-category-select"
-              aria-label="Filter by category"
-              value={category}
-              onChange={(e) => setCategory(e.target.value as CategoryFilter)}
-              className="rounded-full border border-linen bg-ivory/70 px-3.5 py-2 text-xs font-medium text-ink outline-none focus:border-forest sm:col-span-3"
-            >
-              {CATEGORY_OPTIONS.map((c) => (
-                <option key={c} value={c}>
-                  {c === "All" ? "All Categories" : c}
-                </option>
-              ))}
-            </select>
-
-            <select
-              id="catalog-format-select"
-              aria-label="Filter by format"
-              value={sessionFormat}
-              onChange={(e) => {
-                setSessionFormat(e.target.value);
-                setPage(1);
-              }}
-              className="rounded-full border border-linen bg-ivory/70 px-3.5 py-2 text-xs font-medium text-ink outline-none focus:border-forest sm:col-span-2"
-            >
-              <option value="">All Formats</option>
-              <option value="remote">Online</option>
-              <option value="in_person">In Person</option>
-              <option value="hybrid">Hybrid</option>
-            </select>
-
-            <Button type="submit" className="h-10 w-full rounded-full sm:col-span-2">
-              Search
-            </Button>
-          </div>
-        </form>
-      </div>
-
-      {/* Category Discovery Circles */}
-      <section id="categories" className="scroll-mt-20">
-        <div className="flex flex-wrap items-center justify-center gap-5 sm:gap-9">
-          {CATEGORY_CARDS.map(({ label, display, icon: Icon }) => {
-            const active = category === label;
-            return (
-              <button
-                key={label}
-                type="button"
-                onClick={() => setCategory(label)}
-                className="group flex flex-col items-center gap-2.5 focus:outline-none"
-              >
-                <span
-                  className={cn(
-                    "flex h-16 w-16 items-center justify-center rounded-full border transition-smooth",
-                    active
-                      ? "border-forest bg-forest text-cream shadow-soft"
-                      : "border-linen bg-ivory text-forest group-hover:border-sage-400 group-hover:bg-white"
-                  )}
-                >
-                  <Icon className="h-6 w-6 stroke-[1.5]" />
-                </span>
-                <span
-                  className={cn(
-                    "text-xs font-medium transition-smooth",
-                    active ? "text-forest" : "text-stone-600 group-hover:text-ink"
-                  )}
-                >
-                  {display}
-                </span>
-              </button>
-            );
-          })}
         </div>
       </section>
 
-      {/* Featured Sessions Grid */}
+      {/* 2. Three Ways to Grow — Explicit AI vs Human vs Practice Distinction */}
+      <section id="pillars" className="scroll-mt-20 space-y-6">
+        <div className="max-w-2xl space-y-2">
+          <span className="text-xs font-semibold uppercase tracking-[0.18em] text-olive">
+            One connected ecosystem
+          </span>
+          <h2 className="font-serif text-3xl font-medium text-ink sm:text-4xl">
+            Three ways to grow
+          </h2>
+          <p className="text-sm leading-relaxed text-stone-600 sm:text-base">
+            Every form of support is clearly labeled so you always know whether you are booking a
+            real person, practicing on your own, or reflecting with AI.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
+          {/* Human Practitioners — Available now */}
+          <article className="flex flex-col justify-between rounded-[20px] border border-linen bg-white p-6 shadow-soft">
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-ivory px-3 py-1 text-xs font-semibold text-forest">
+                  <Users className="h-3.5 w-3.5" aria-hidden="true" />
+                  Human-led
+                </span>
+                <span className="text-xs font-medium text-olive">Available now</span>
+              </div>
+              <h3 className="font-serif text-2xl font-medium text-ink">Human Practitioners</h3>
+              <p className="text-sm leading-relaxed text-stone-600">
+                Join live breathwork, meditation, sound healing, and journaling sessions hosted by
+                real guides with transparent capacity and booking holds.
+              </p>
+            </div>
+            <Link to="/explore" className="mt-6 inline-block">
+              <Button variant="primary" size="md" rightIcon={<ArrowRight className="h-4 w-4" />}>
+                Book a session
+              </Button>
+            </Link>
+          </article>
+
+          {/* Guided Practices — Roadmap Phase 3 */}
+          <article className="flex flex-col justify-between rounded-[20px] border border-linen bg-ivory p-6">
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-semibold text-olive">
+                  <Compass className="h-3.5 w-3.5" aria-hidden="true" />
+                  Self-guided
+                </span>
+                <span className="text-xs font-medium text-stone-500">Coming soon</span>
+              </div>
+              <h3 className="font-serif text-2xl font-medium text-ink">Guided Practices</h3>
+              <p className="text-sm leading-relaxed text-stone-600">
+                Short breathing timers, mindful audio guides, and private reflection prompts you can
+                save and revisit between live gatherings.
+              </p>
+            </div>
+            <Link to="/explore?free=1" className="mt-6 inline-block">
+              <Button variant="outline" size="md">
+                Explore free sessions
+              </Button>
+            </Link>
+          </article>
+
+          {/* AI Companion — Roadmap Phase 4 */}
+          <article className="flex flex-col justify-between rounded-[20px] border border-linen bg-ivory p-6">
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-semibold text-forest">
+                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                  AI-powered
+                </span>
+                <span className="text-xs font-medium text-stone-500">Coming soon</span>
+              </div>
+              <h3 className="font-serif text-2xl font-medium text-ink">AI Companion</h3>
+              <p className="text-sm leading-relaxed text-stone-600">
+                A private, clearly labeled conversational space for organizing thoughts—never
+                pretending to be a human guide or therapist.
+              </p>
+            </div>
+            <Link to="/journey" className="mt-6 inline-block">
+              <Button variant="outline" size="md">
+                Preview your journey
+              </Button>
+            </Link>
+          </article>
+        </div>
+      </section>
+
+      {/* 3. Featured Live Experiences (Real API data, max 3) */}
       <section id="sessions" className="scroll-mt-20 space-y-6">
         <div className="flex flex-wrap items-end justify-between gap-4 border-b border-linen pb-4">
           <div>
             <h2 className="font-serif text-3xl font-medium text-ink sm:text-4xl">
-              Featured Sessions
+              Featured live experiences
             </h2>
             <p className="mt-1 text-xs text-stone-500">
-              {isFetching
-                ? "Updating…"
-                : `${visibleSessions.length} live session${visibleSessions.length !== 1 ? "s" : ""} available`}
+              Upcoming gatherings led by human practitioners.
             </p>
           </div>
-          <div className="flex items-center gap-2">
-            <select
-              id="catalog-sort"
-              name="sort"
-              aria-label="Sort sessions"
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as SortKey)}
-              className="rounded-full border border-linen bg-white px-3.5 py-2 text-xs font-medium text-ink outline-none focus:border-forest"
-            >
-              <option value="soonest">
-                {debouncedSearch ? "Sort: Best match" : "Sort: Soonest"}
-              </option>
-              <option value="price_asc">Price: Low to High</option>
-              <option value="seats_desc">Most Seats Available</option>
-            </select>
-            {(debouncedSearch || category !== "All" || sessionFormat) && (
-              <button
-                type="button"
-                onClick={resetAllFilters}
-                className="text-xs font-medium text-terracotta-600 hover:underline"
-              >
-                Reset
-              </button>
-            )}
-          </div>
+          <Link
+            to="/explore"
+            className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-semibold text-forest hover:underline"
+          >
+            View all in Explore <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
         </div>
 
         {isLoading && (
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {[1, 2, 3].map((n) => (
-              <div key={n} className="overflow-hidden rounded-2xl border border-linen bg-white">
-                <Skeleton className="h-44 w-full rounded-none" />
-                <div className="space-y-3 p-5">
-                  <Skeleton className="h-5 w-3/4" />
-                  <Skeleton className="h-4 w-1/2" />
-                  <Skeleton className="h-9 w-full" />
-                </div>
-              </div>
-            ))}
+            <SessionCardSkeleton />
+            <SessionCardSkeleton />
+            <SessionCardSkeleton />
           </div>
         )}
 
         {isError && (
-          <div className="flex items-center justify-between rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-800">
-            <span>Could not load sessions right now. Please try again.</span>
-            <Button variant="danger" size="sm" onClick={() => refetch()}>
-              Retry
-            </Button>
-          </div>
+          <ErrorState
+            message="We couldn't load featured sessions right now."
+            onRetry={() => refetch()}
+          />
         )}
 
-        {!isLoading && !isError && visibleSessions.length === 0 && (
-          <div className="rounded-2xl border border-linen bg-white p-12 text-center shadow-soft">
-            <h3 className="font-serif text-2xl text-ink">No sessions match this filter</h3>
-            <p className="mt-1.5 text-sm text-stone-500">
-              Try clearing your search or choosing another category.
-            </p>
-            <Button variant="outline" size="sm" className="mt-4" onClick={resetAllFilters}>
-              Reset filters
-            </Button>
-          </div>
-        )}
+        {!isLoading && !isError && featuredSessions.length > 0 && (
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {featuredSessions.map((s) => (
+              <Link
+                key={s.id}
+                to={`/sessions/${s.id}`}
+                className="group flex flex-col overflow-hidden rounded-[20px] border border-linen bg-white shadow-soft transition-smooth hover:-translate-y-0.5 hover:border-olive hover:shadow-lift"
+              >
+                <SessionCover session={s} className="h-44 w-full" />
 
-        {visibleSessions.length > 0 && (
-          <>
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {visibleSessions.map((s) => (
-                <Link
-                  key={s.id}
-                  to={`/sessions/${s.id}`}
-                  className="group flex flex-col overflow-hidden rounded-2xl border border-linen bg-white shadow-soft transition-smooth hover:-translate-y-0.5 hover:border-sage-400 hover:shadow-lift"
-                >
-                  <SessionCover session={s} className="h-44 w-full" />
-
-                  <div className="flex flex-1 flex-col p-5">
-                    <div className="flex items-center gap-2 text-xs text-stone-500">
-                      <span className="flex h-6 w-6 items-center justify-center rounded-full bg-ivory text-[10px] font-semibold text-forest">
+                <div className="flex flex-1 flex-col p-5">
+                  <div className="flex items-center justify-between gap-2 text-xs text-stone-500">
+                    <span className="flex items-center gap-2 truncate">
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-ivory text-xs font-semibold text-forest">
                         {getInitials(s.creator_name)}
                       </span>
                       <span className="truncate font-medium text-ink">
                         {s.creator_name || "Ahoum Guide"}
                       </span>
-                    </div>
-
-                    <h3 className="mt-2.5 font-serif text-2xl font-medium leading-snug text-ink group-hover:text-forest">
-                      {s.title}
-                    </h3>
-
-                    <div className="mt-1.5 flex items-center gap-2 text-xs text-stone-500">
-                      <span className="inline-flex items-center gap-1">
-                        <Clock className="h-3 w-3" />
-                        {formatDuration(s.starts_at, s.ends_at)}
-                      </span>
-                      <span>·</span>
-                      <span className="capitalize">
-                        {(s.session_format || "remote").replace("_", " ")}
-                      </span>
-                    </div>
-
-                    <p className="mt-3 line-clamp-2 flex-1 text-[13px] leading-relaxed text-stone-600">
-                      {s.description}
-                    </p>
-
-                    <div className="mt-5 flex items-center justify-between border-t border-ivory pt-3.5">
-                      <div>
-                        <div className="font-serif text-xl font-semibold text-ink">
-                          {formatPrice(s.price_paise)}
-                        </div>
-                        <div className="text-[11px] text-stone-500">
-                          <Calendar className="mr-1 inline h-3 w-3 text-olive" />
-                          {formatLocalDateTime(s.starts_at)}
-                        </div>
-                      </div>
-                      <span
-                        className={cn(
-                          "inline-flex h-9 shrink-0 items-center rounded-full px-4 text-xs font-semibold transition-smooth",
-                          s.seats_available > 0
-                            ? "bg-forest text-cream group-hover:bg-sage-700"
-                            : "bg-linen text-stone-600"
-                        )}
-                      >
-                        {s.seats_available > 0 ? "Book Now" : "Waitlist"}
-                      </span>
-                    </div>
+                    </span>
+                    <span className="shrink-0 font-medium text-olive">Human-led</span>
                   </div>
-                </Link>
-              ))}
-            </div>
 
-            {(data?.previous || data?.next) && (
-              <div className="flex items-center justify-center gap-3 pt-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={!data.previous}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                >
-                  Previous
-                </Button>
-                <span className="text-xs text-stone-500">Page {page}</span>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={!data.next}
-                  onClick={() => setPage((p) => p + 1)}
-                >
-                  Next
-                </Button>
-              </div>
-            )}
-          </>
+                  <h3 className="mt-2.5 font-serif text-2xl font-medium leading-snug text-ink group-hover:text-forest">
+                    {s.title}
+                  </h3>
+
+                  <div className="mt-1.5 flex items-center gap-2 text-xs text-stone-500">
+                    <span className="inline-flex items-center gap-1">
+                      <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                      {formatDuration(s.starts_at, s.ends_at)}
+                    </span>
+                    <span>·</span>
+                    <span className="capitalize">
+                      {(s.session_format || "remote").replace("_", " ")}
+                    </span>
+                  </div>
+
+                  <p className="mt-3 line-clamp-2 flex-1 text-sm leading-relaxed text-stone-600">
+                    {s.description}
+                  </p>
+
+                  <div className="mt-5 flex items-center justify-between border-t border-ivory pt-3.5">
+                    <div>
+                      <div className="font-serif text-xl font-semibold text-ink">
+                        {formatPrice(s.price_paise)}
+                      </div>
+                      <div className="text-xs text-stone-500">
+                        <Calendar className="mr-1 inline h-3.5 w-3.5 text-olive" aria-hidden="true" />
+                        {formatLocalDateTime(s.starts_at)}
+                      </div>
+                    </div>
+                    <span
+                      className={cn(
+                        "inline-flex min-h-[36px] shrink-0 items-center rounded-full px-4 text-xs font-semibold transition-smooth",
+                        s.seats_available > 0
+                          ? "bg-forest text-cream"
+                          : "bg-linen text-stone-600"
+                      )}
+                    >
+                      {s.seats_available > 0 ? "View" : "Waitlist"}
+                    </span>
+                  </div>
+                </div>
+              </Link>
+            ))}
+          </div>
         )}
       </section>
 
-      {/* Interactive Life Domains (replaces duplicate Explore by Intention strip) */}
+      {/* 4. Explore by Intention / Life Domains */}
       <InteractiveDomainsSection
-        onSelectQuery={(q) => {
-          setRawSearch(q);
-          setDebouncedSearch(q);
-          setCategory("All");
-          document.getElementById("sessions")?.scrollIntoView({ behavior: "smooth" });
-        }}
+        onSelectQuery={(q) => navigate(`/explore?q=${encodeURIComponent(q)}`)}
       />
 
-      {/* Journey Timeline (anchor for #how-it-works) */}
+      {/* 5. How Your Journey Works */}
       <div id="how-it-works" className="scroll-mt-20">
         <JourneyTimelineSection />
       </div>
 
-      {/* Why Choose Ahoum? Deep Forest Strip */}
-      <section className="overflow-hidden rounded-[1.75rem] bg-forest px-6 py-8 text-cream shadow-soft sm:px-10">
+      {/* 6. Trust & Reliability Strip */}
+      <section className="overflow-hidden rounded-[20px] bg-forest px-6 py-8 text-cream shadow-soft sm:px-10">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-          <div className="font-serif text-2xl italic leading-snug sm:text-3xl lg:max-w-[180px]">
-            Why Choose Ahoum?
+          <div className="font-serif text-2xl italic leading-snug sm:text-3xl lg:max-w-[200px]">
+            Built with care & clarity
           </div>
           <div className="grid flex-1 grid-cols-2 gap-4 sm:grid-cols-4 lg:gap-6">
             {[
-              { icon: Zap, label: "Instant Booking", sub: "In seconds" },
-              { icon: ShieldCheck, label: "Secure Payments", sub: "Via Razorpay" },
-              { icon: HeartHandshake, label: "Small Groups", sub: "Guided with care" },
-              { icon: MessageCircle, label: "Private Links", sub: "Confirmed guests only" },
+              { icon: Zap, label: "Atomic Booking", sub: "No double-booked seats" },
+              { icon: ShieldCheck, label: "Verified Payments", sub: "Handled via Razorpay" },
+              { icon: HeartHandshake, label: "Human & AI Clear", sub: "Never mixed together" },
+              { icon: MessageCircle, label: "Private by Default", sub: "Confirmed guests only" },
             ].map(({ icon: Icon, label, sub }) => (
               <div key={label} className="flex items-start gap-2.5">
-                <Icon className="mt-0.5 h-5 w-5 shrink-0 text-sage-200 stroke-[1.5]" />
+                <Icon className="mt-0.5 h-5 w-5 shrink-0 text-mist stroke-[1.5]" aria-hidden="true" />
                 <div>
                   <div className="text-xs font-semibold text-cream">{label}</div>
-                  <div className="text-[11px] text-sage-200">{sub}</div>
+                  <div className="text-xs text-mist">{sub}</div>
                 </div>
               </div>
             ))}
           </div>
-          <a
-            href="#sessions"
-            className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-full bg-cream px-5 text-xs font-semibold text-forest transition-smooth hover:bg-ivory"
+          <Link
+            to="/explore"
+            className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-full bg-cream px-5 text-xs font-semibold text-forest transition-smooth hover:bg-ivory"
           >
-            Explore Now <ArrowRight className="h-3.5 w-3.5" />
-          </a>
+            Explore now <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
         </div>
       </section>
 
-      {/* FAQ Accordion */}
+      {/* 7. FAQ Accordion */}
       <FaqSection />
 
-      {/* Quiet Check */}
+      {/* Quiet closing note */}
       <div className="flex items-center justify-center gap-2 text-xs text-stone-500">
-        <CheckCircle2 className="h-3.5 w-3.5 text-olive" />
-        <span>Come as you are. Leave a little lighter.</span>
-        <Sparkles className="h-3.5 w-3.5 text-terracotta-500" />
+        <CheckCircle2 className="h-4 w-4 text-olive" aria-hidden="true" />
+        <span>Come as you are. Move at your own pace.</span>
       </div>
     </div>
   );
