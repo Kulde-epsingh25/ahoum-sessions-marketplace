@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Calendar, Clock, Search } from "lucide-react";
+import { BookOpen, Calendar, Clock, Compass, Music, Search, Sun, Wind } from "lucide-react";
 import { apiFetch } from "../api/client";
 import { formatLocalDateTime, formatPrice, type Paginated, type SessionItem } from "../api/types";
 import { CATEGORY_OPTIONS, type CategoryFilter } from "../lib/media";
 import { cn, formatDuration, getInitials } from "../lib/utils";
+import { CategoryChip, CategoryChipStrip } from "../components/CategoryChip";
 import { SessionCover } from "../components/SessionCover";
 import { Skeleton } from "../components/ui/skeleton";
 import { Button } from "../components/ui/button";
@@ -165,27 +166,33 @@ export function ExplorePage() {
         </div>
 
         {/* Category Filter Chips + Count */}
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap gap-2">
-            {CATEGORY_OPTIONS.map((c) => (
-              <button
-                key={c}
-                type="button"
-                onClick={() => {
-                  setCategory(c);
-                  setPage(1);
-                }}
-                className={cn(
-                  "rounded-full border px-4 py-1.5 text-xs font-medium transition-smooth",
-                  category === c
-                    ? "border-forest bg-forest text-cream"
-                    : "border-linen bg-ivory text-stone-600 hover:border-sage-400 hover:bg-white"
-                )}
-              >
-                {c}
-              </button>
-            ))}
-          </div>
+        <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <CategoryChipStrip className="min-w-0 flex-1">
+            {CATEGORY_OPTIONS.map((c) => {
+              const Icon =
+                c === "Breathwork"
+                  ? Wind
+                  : c === "Meditation"
+                    ? Sun
+                    : c === "Sound Healing"
+                      ? Music
+                      : c === "Journaling"
+                        ? BookOpen
+                        : Compass;
+              return (
+                <CategoryChip
+                  key={c}
+                  label={c}
+                  icon={<Icon className="h-4 w-4" aria-hidden="true" />}
+                  selected={category === c}
+                  onClick={() => {
+                    setCategory(c);
+                    setPage(1);
+                  }}
+                />
+              );
+            })}
+          </CategoryChipStrip>
           <div className="flex items-center gap-3 text-xs text-stone-500">
             <span>
               {isFetching

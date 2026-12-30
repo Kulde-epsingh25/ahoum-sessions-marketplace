@@ -2,11 +2,12 @@ import { useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Calendar, CheckCircle2, Clock, ExternalLink, Globe, Lock, ShieldCheck, Users } from "lucide-react";
+import { Calendar, CheckCircle2, Clock, ExternalLink, Globe, Lock, ShieldCheck } from "lucide-react";
 import { apiFetch, ApiError } from "../api/client";
 import { formatLocalDateTime, formatPrice, type BookingItem, type SessionItem } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { PaymentModal } from "../components/PaymentModal";
+import { SeatMeter } from "../components/SeatMeter";
 import { SessionCover } from "../components/SessionCover";
 import { StatusBadge } from "../components/StatusBadge";
 import { Button } from "../components/ui/button";
@@ -210,12 +211,7 @@ export function SessionDetailPage() {
                 <Globe className="h-4 w-4 shrink-0 text-sage-600" />
                 <span>Host time zone: {session.creator_tz}</span>
               </div>
-              <div className="flex items-center gap-2.5">
-                <Users className="h-4 w-4 shrink-0 text-sage-600" />
-                <span>
-                  <strong>{session.seats_available}</strong> of {session.capacity} seats available
-                </span>
-              </div>
+              <SeatMeter capacity={session.capacity} seatsTaken={session.seats_taken} />
               <div className="flex items-center gap-2.5">
                 <ShieldCheck className="h-4 w-4 shrink-0 text-sage-600" />
                 <span>Free cancel up to {session.cancel_cutoff_hours}h before start</span>
