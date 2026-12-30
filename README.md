@@ -1,107 +1,148 @@
-# Ahoum SpiritualTech — Sessions Marketplace
+# Ahoum — Sessions Marketplace & Personal Growth Ecosystem
 
-Full-stack **Sessions Marketplace** built with **React 19 + Vite 6 + TypeScript + Tailwind**, **Django 5.2 LTS + DRF**, **PostgreSQL 16**, **Redis 7**, **MinIO (S3)**, and **Nginx** — orchestrated with a single `docker compose up --build` command.
+Full-stack web application built with **React 19 + Vite 6 + TypeScript + Tailwind CSS**, **Django 5.2 LTS + DRF**, **PostgreSQL 16**, **Redis 7**, **MinIO (S3-compatible)**, and **Nginx** — orchestrated with a single `docker compose up --build` command.
+
+> Built for the **Ahoum SpiritualTech Full-Stack Developer Intern Assignment** (`ASSIGNMENT.md`), preserving every core & bonus requirement while extending the platform into a 4-pillar ecosystem: **Human Practitioners**, **Guided Practices**, **AI Companion (Preview)**, and **My Growth**.
 
 ---
 
-## Architecture Highlights
+## Documentation Index
 
-- **Single-Origin Reverse Proxy (Nginx):** Exposes only port `80` (`/` → React SPA, `/api/` → Django/Gunicorn, `/media/` → read-only MinIO prefix) with split rate-limit zones (`auth_limit`, `booking_limit`, `search_limit`, `api_limit`), `limit_conn conn_per_ip 30`, slow-client timeouts, security headers, and a commented Cloudflare real-IP trust block.
-- **Transactional Reliability & Lock Order:** All seat, hold, expiry, payment, refund, and cancellation transitions follow one documented global lock order: **`User → Session → Booking → Payment → RefundOperation`**. No external Razorpay HTTP calls run inside database row locks.
-- **Centralized Booking State Machine:** `transition_booking()` in `backend/apps/bookings/services.py` enforces `ALLOWED_TRANSITIONS` and writes append-only `BookingStatusHistory` records for every lifecycle change.
-- **Crash-Recoverable Payment & Webhook System:**
-  - `Payment.order_creation_state` (`CREATING` / `READY` / `FAILED` / `RECONCILIATION_REQUIRED`) with lease protection for concurrent order creation.
-  - `PaymentAttempt` deduplicated by conditional `UniqueConstraint(fields=["payment", "provider_payment_id"], condition=~Q(provider_payment_id=""))` with forward-only rank guards so late `failed` events never downgrade `captured`.
-  - Async durable `WebhookEvent` inbox: HTTP receipt verifies raw-body HMAC-SHA256, persists `PENDING` with `received_at` (`processed_at = NULL`), and enqueues `OutboxJob("process_webhook")`.
-  - Dedicated `RefundOperation` lease table (`PENDING` / `PROCESSING` / `SUCCEEDED` / `RETRYABLE_FAILURE` / `PERMANENT_FAILURE`) so crashed refund workers automatically recover without double-refunding.
-- **Outbox Worker (`run_jobs`):** Uses `SELECT ... FOR UPDATE SKIP LOCKED`, UUID `claim_token` ownership checks on completion/failure/`renew_lease`, bounded exponential backoff **with jitter**, dead-lettering at `MAX_ATTEMPTS`, and graceful `SIGTERM` drain.
-- **Hybrid Search & Discovery:**
-  - PostgreSQL FTS (`title` weight `A`, `description` weight `B`, matched to GIN index in `catalog.0002_postgres_search_indexes`) + `pg_trgm` trigram similarity for typos/near-words, with a deterministic SQLite fuzzy fallback for local preview.
-  - `SessionCategory`, `SessionTag`, `SessionFormat`, `SessionLocation` (public venue/region + bounding-box/Haversine nearby search), weighted similar-session recommendations (`0.35·C + 0.25·T + 0.20·D + 0.10·F + 0.10·P`), and `WaitlistEntry`.
-- **Security by Design:** Google OAuth 2.0 + strict `(provider, subject)` linking, in-memory short-lived access JWT + rotating `HttpOnly` refresh cookie, `REDIS_URL` enforced in production (`config.settings.prod`), private `meeting_link` hidden from public serializers, and server-proxied Pillow-re-encoded image uploads.
+| Layer | Document | Contents |
+| :--- | :--- | :--- |
+| **1. Product & Planning** | [PRD-and-SRS.md](docs/01-product/PRD-and-SRS.md) | Personas, scope, functional & non-functional requirements, user stories & acceptance criteria |
+| **2. Architecture** | [HLD-LLD-and-ADRs.md](docs/02-architecture/HLD-LLD-and-ADRs.md) | System HLD diagram, booking state machine, payment/OAuth sequence diagrams, global lock order, 6 ADRs |
+| **3. Frontend** | [FRONTEND-GUIDE.md](docs/03-frontend/FRONTEND-GUIDE.md) | Semantic design tokens & WCAG contrast, components, routing, React Query state, build guide |
+| **4. Backend & API** | [BACKEND-AND-API.md](docs/04-backend/BACKEND-AND-API.md) | Complete REST API reference, OAuth/JWT/RBAC security, webhooks, outbox worker & retries |
+| **5. Database** | [DATABASE-AND-PRIVACY.md](docs/05-database/DATABASE-AND-PRIVACY.md) | Mermaid ERD, data dictionary, migration/seeding guides, PII & data privacy map |
+| **6. DevOps & QA** | [DEVOPS-QA-AND-RUNBOOKS.md](docs/06-devops/DEVOPS-QA-AND-RUNBOOKS.md) | Docker & CI/CD pipeline, testing strategy & verified results, incident runbooks |
+| **7. User & Release** | [USER-GUIDE-AND-CHANGELOG.md](docs/07-release/USER-GUIDE-AND-CHANGELOG.md) | User & Creator walkthroughs, FAQ, and versioned changelog |
+
+Interactive OpenAPI / Swagger UI (when running): **`http://localhost/api/docs/`**
 
 ---
 
 ## Quick Start (Docker Compose)
 
-1. **Clone & configure environment**
-   ```bash
-   git clone https://github.com/Kulde-epsingh25/ahoum-sessions-marketplace.git
-   cd ahoum-sessions-marketplace
-   cp .env.example .env
-   ```
-   Set a strong `DJANGO_SECRET_KEY`, `POSTGRES_PASSWORD`, and `MINIO_ROOT_PASSWORD` in `.env`. (Google OAuth and Razorpay keys are optional for local demo boot.)
+### Prerequisites
+- Docker Desktop / Docker Engine with Compose v2+
+- Git
 
-2. **Start the entire stack**
-   ```bash
-   docker compose up --build
-   ```
-
-3. **Seed sample demo sessions**
-   ```bash
-   docker compose exec backend python manage.py seed_demo
-   ```
-
-4. **Endpoints**
-   - Marketplace UI: `http://localhost`
-   - Liveness probe: `http://localhost/api/health/`
-   - Readiness probe (DB + cache): `http://localhost/api/ready/`
-   - OpenAPI / Swagger UI: `http://localhost/api/docs/`
-
----
-
-## Key API Endpoints
-
-| Method & Path | Description |
-| :--- | :--- |
-| `GET /api/categories` | Public session categories |
-| `GET /api/sessions` | Hybrid search (`q`), filters (`category`, `tag`, `format`, `free=1`, `max_price_paise`, `available=1`, `starts_after`, `starts_before`), nearby (`lat`, `lng`, `radius_km`) |
-| `GET /api/sessions/<id>` | Public detail (`meeting_link` unlocked only for host or confirmed booker) |
-| `GET /api/sessions/<id>/similar` | Weighted content-based similar-session recommendations |
-| `POST /api/sessions/<id>/bookings` | Atomic idempotent seat hold/booking (`Idempotency-Key` required) |
-| `POST /api/sessions/<id>/waitlist` | Join waitlist when session is full (`409` while seats available) |
-| `GET /api/me/waitlist` | Authenticated user's waitlist entries |
-| `POST /api/webhooks/razorpay` | Raw-body HMAC-verified async webhook inbox receipt |
-
----
-
-## Operational & Reconciliation Commands
-
+### 1. Clone & configure environment
 ```bash
-# Audit (and optionally --fix) denormalized Session.seats_taken against active bookings
-python manage.py reconcile_seats [--fix]
+git clone https://github.com/Kulde-epsingh25/ahoum-sessions-marketplace.git
+cd ahoum-sessions-marketplace
+cp .env.example .env
+```
+Set a strong `DJANGO_SECRET_KEY`, `POSTGRES_PASSWORD`, and `MINIO_ROOT_PASSWORD` in `.env`.
+*(Google/GitHub OAuth and Razorpay keys are optional for local demo boot — see below.)*
 
-# Inspect stuck payment-order creations and non-succeeded RefundOperations
-python manage.py reconcile_payments
-
-# Inspect or safely reprocess pending/failed WebhookEvent rows
-python manage.py reprocess_webhooks [--dry-run]
-
-# Requeue dead-lettered OutboxJob rows after root-cause inspection
-python manage.py requeue_dead_letters [--kind <kind>] [--dry-run]
+### 2. Start all 7 containers
+```bash
+docker compose up --build -d
 ```
 
+### 3. Seed demo sessions & guided practices
+```bash
+docker compose exec backend python manage.py seed_demo
+docker compose exec backend python manage.py seed_practices
+```
+
+### 4. Access the running stack
+- **Application UI:** `http://localhost`
+- **Explore Catalog:** `http://localhost/explore`
+- **Human Practitioners:** `http://localhost/practitioners`
+- **Guided Practices:** `http://localhost/practices`
+- **AI Companion (Preview):** `http://localhost/companion`
+- **My Growth:** `http://localhost/growth`
+- **Liveness Probe:** `http://localhost/api/health/`
+- **Readiness Probe (DB + Redis):** `http://localhost/api/ready/`
+- **OpenAPI / Swagger UI:** `http://localhost/api/docs/`
+
 ---
 
-## Local Verification & CI
+## OAuth Client Setup Instructions
+
+The backend implements **Google OAuth 2.0 / OIDC (with state, nonce & PKCE)** and **GitHub OAuth 2.0** with strict `(provider, subject)` identity linking (never auto-linking by email).
+
+### Google OAuth
+1. Open [Google Cloud Console](https://console.cloud.google.com/) and create/select a project.
+2. Go to **APIs & Services → OAuth consent screen**, select **External**, fill app name & support email, and add your test Gmail under **Test users**.
+3. Go to **APIs & Services → Credentials → Create Credentials → OAuth client ID** (Web application):
+   - **Authorized JavaScript origins:** `http://localhost`
+   - **Authorized redirect URIs:** `http://localhost/api/auth/google/callback`
+4. Add to your local `.env`:
+   ```env
+   GOOGLE_CLIENT_ID=<your-google-client-id>
+   GOOGLE_CLIENT_SECRET=<your-google-client-secret>
+   GOOGLE_REDIRECT_URI=http://localhost/api/auth/google/callback
+   ```
+
+### GitHub OAuth
+1. Open [GitHub Developer Settings → OAuth Apps](https://github.com/settings/developers) → **New OAuth App**.
+2. Set:
+   - **Homepage URL:** `http://localhost`
+   - **Authorization callback URL:** `http://localhost/api/auth/github/callback`
+3. Generate a client secret and add to your local `.env`:
+   ```env
+   GITHUB_CLIENT_ID=<your-github-client-id>
+   GITHUB_CLIENT_SECRET=<your-github-client-secret>
+   GITHUB_REDIRECT_URI=http://localhost/api/auth/github/callback
+   ```
+
+Restart the backend container after updating `.env`:
+```bash
+docker compose up -d backend
+```
+
+> **Evaluating without OAuth / Razorpay keys?** Set `ALLOW_DEV_LOGIN=1` (default in `.env.example` with `DJANGO_DEBUG=1`) to sign in immediately via **Email/Password** or the **Dev Shortcut** on `/auth/done`, and complete paid bookings using the clearly labeled **Local Dev Test Payment Simulator** inside the 3-step checkout modal.
+
+---
+
+## Example Demo Flow
+
+1. **Sign In:** Open `http://localhost/auth/done`. Sign in via Google, GitHub, Email/Password registration, or the Dev Shortcut.
+2. **Browse & Filter:** Visit `/explore` to test hybrid search (`q=brethwrk` catches typos via `pg_trgm`), category chips, format, and free-only filters.
+3. **Become a Creator & Publish a Session:**
+   - Open `/dashboard` → click **Become a Creator**.
+   - Open `/creator` → fill out the **Public Practitioner Profile** (headline, bio, modalities, languages) and create a draft session, upload a cover image (MinIO), and click **Publish**.
+4. **Book a Session & Unlock Meeting Link:**
+   - Sign in as a regular User (or pick another published session).
+   - Open `/sessions/<id>` → notice the meeting link area is locked.
+   - Click **Book Now** → review the **3-step Checkout Modal** (`Review → Pay → Confirmed`) showing the price, exact refund cutoff date/time, and calm 3-minute seat-hold countdown ring.
+   - Complete Razorpay Test Mode (or Local Dev Test Payment Simulator) → wait for backend confirmation → download the **Calendar (.ics)** invite or click **View booking**.
+   - Verify the private **meeting link** is now unlocked in `/dashboard` and a confirmation notification appears in the navbar bell.
+5. **Explore the Ecosystem:**
+   - Visit `/practitioners` to see the creator profile and upcoming sessions.
+   - Visit `/practices/box-breathing-reset` to try the interactive breathing timer and mark a practice complete.
+   - Visit `/companion` for the clearly labeled AI Companion preview & safety guardrails.
+   - Visit `/growth` to save a private reflection/goal and see the unified chronological timeline.
+
+---
+
+## Operational Commands & Local Verification
 
 ```bash
-# Backend tests & lint (SQLite default)
+# Audit (and optionally --fix) denormalized Session.seats_taken
+docker compose exec backend python manage.py reconcile_seats [--fix]
+
+# Inspect stuck payment orders / non-succeeded RefundOperations
+docker compose exec backend python manage.py reconcile_payments
+
+# Safely reprocess pending/failed WebhookEvent rows
+docker compose exec backend python manage.py reprocess_webhooks [--dry-run]
+
+# Requeue dead-lettered OutboxJob rows
+docker compose exec backend python manage.py requeue_dead_letters [--kind <kind>] [--dry-run]
+
+# Local backend tests & lint (SQLite default)
 cd backend && pytest -v && ruff check config apps tests
 
-# Migration drift check
-python manage.py makemigrations --check --dry-run
-
-# Real PostgreSQL concurrency proofs (20-thread last-seat race + overlapping publish)
+# Real PostgreSQL concurrency tests
 USE_POSTGRES_TESTS=1 pytest tests/test_concurrency_pg.py -v
 
 # Frontend type-check & production build
 cd frontend && npm ci && npm run build
 ```
 
-GitHub Actions (`.github/workflows/ci.yml`) runs three jobs on every push and PR:
-1. `backend` — Ruff + pytest
-2. `backend-postgres` — `postgres:16-alpine` service running `USE_POSTGRES_TESTS=1 pytest -v`
-3. `frontend` — `npm ci && npm run build`
-
-Backup & restore verification script: `scripts/backup_db.sh`.
+GitHub Actions (`.github/workflows/ci.yml`) runs `backend` (Ruff + pytest), `backend-postgres` (`postgres:16-alpine` concurrency tests), and `frontend` (`npm ci && npm run build`) on every push and PR.
