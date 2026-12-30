@@ -255,7 +255,7 @@ export function UserDashboardPage() {
                         href={b.meeting_link}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1 rounded-full bg-sage-600 px-3.5 py-1.5 font-semibold text-white hover:bg-sage-700"
+                        className="inline-flex min-h-[36px] items-center gap-1 rounded-full bg-forest px-3.5 py-1.5 font-semibold text-cream hover:bg-sage-700"
                       >
                         Join session <ExternalLink className="h-3 w-3" />
                       </a>
@@ -289,10 +289,7 @@ export function UserDashboardPage() {
         <aside className="space-y-4 lg:col-span-4">
           <div className="rounded-2xl border border-sand-200 bg-white p-6 shadow-soft">
             <div className="flex items-center gap-3.5">
-              <label
-                title="Upload profile photo"
-                className="group relative flex h-14 w-14 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full bg-forest text-sm font-semibold text-cream shadow-sm"
-              >
+              <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full border border-linen bg-forest text-sm font-semibold text-cream shadow-soft">
                 {user.avatar_url ? (
                   <img
                     src={user.avatar_url}
@@ -302,25 +299,25 @@ export function UserDashboardPage() {
                 ) : (
                   getInitials(user.name || user.email)
                 )}
-                <span className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 transition-opacity group-hover:opacity-100">
-                  <Camera className="h-4 w-4 text-white" />
-                </span>
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  className="hidden"
-                  onChange={(e) => {
-                    onUploadAvatar(e.target.files?.[0]);
-                    e.target.value = "";
-                  }}
-                />
-              </label>
-              <div className="min-w-0">
-                <div className="truncate font-serif text-lg text-ink">
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="truncate font-serif text-xl font-medium text-ink">
                   {user.name || "Member"}
                 </div>
                 <div className="truncate text-xs text-stone-500">{user.email}</div>
-                <div className="mt-0.5 text-[10px] text-olive">Click photo to upload avatar</div>
+                <label className="mt-2 inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-full border border-linen bg-ivory px-3 text-xs font-semibold text-forest transition-smooth hover:border-olive hover:bg-white">
+                  <Camera className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Change photo</span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    className="sr-only"
+                    onChange={(e) => {
+                      onUploadAvatar(e.target.files?.[0]);
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
               </div>
             </div>
 
@@ -332,20 +329,20 @@ export function UserDashboardPage() {
                 <input
                   id="profile-name"
                   {...register("name")}
-                  className="w-full rounded-xl border border-sand-300 px-3.5 py-2 text-sm outline-none focus:border-sage-600"
+                  className="min-h-[44px] w-full rounded-[14px] border border-linen bg-white px-3.5 py-2 text-sm text-ink outline-none focus:border-forest"
                 />
                 {errors.name && (
-                  <p className="mt-1 text-xs text-rose-600">{errors.name.message}</p>
+                  <p className="mt-1 text-xs text-status-danger">{errors.name.message}</p>
                 )}
               </div>
-              <Button type="submit" disabled={isSubmitting} className="w-full" size="sm">
-                {isSubmitting ? "Saving…" : "Save profile"}
+              <Button type="submit" loading={isSubmitting} className="w-full" size="md">
+                Save profile
               </Button>
             </form>
 
             {user.role !== "creator" && (
-              <div className="mt-5 border-t border-sand-100 pt-5">
-                <div className="flex items-center gap-2 text-xs font-semibold text-sage-800">
+              <div className="mt-5 border-t border-ivory pt-5">
+                <div className="flex items-center gap-2 text-xs font-semibold text-forest">
                   <Sparkles className="h-3.5 w-3.5" />
                   Share your practice
                 </div>
@@ -354,7 +351,7 @@ export function UserDashboardPage() {
                 </p>
                 <Button
                   variant="outline"
-                  size="sm"
+                  size="md"
                   className="mt-3 w-full"
                   onClick={becomeCreator}
                 >

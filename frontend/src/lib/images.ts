@@ -5,6 +5,8 @@
  */
 export const BRAND_IMAGES = {
   heroDesktop: "/images/hero-meditation.jpg",
+  practitionersEditorial: "/images/practitioners-editorial.jpg",
+  practicesStudio: "/images/practices-studio.jpg",
   categories: {
     Breathwork: "/images/breathwork.jpg",
     "Sound Healing": "/images/sound-healing.jpg",

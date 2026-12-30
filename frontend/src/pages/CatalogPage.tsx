@@ -134,74 +134,130 @@ export function CatalogPage() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
           {/* Human Practitioners — crisp photography-friendly surface */}
-          <article className="flex flex-col justify-between border-t-2 border-t-forest bg-white p-6 shadow-soft">
-            <div className="space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-ivory px-3 py-1 text-xs font-semibold text-forest">
-                  <Users className="h-3.5 w-3.5" aria-hidden="true" />
-                  Human-led
-                </span>
-                <span className="text-xs font-medium text-olive">Available now</span>
+          <article className="group flex flex-col justify-between overflow-hidden border-t-2 border-t-forest bg-white shadow-soft transition-smooth hover:-translate-y-0.5 hover:shadow-lift">
+            <div>
+              <div className="aspect-[16/9] w-full overflow-hidden bg-ivory">
+                <img
+                  src={BRAND_IMAGES.practitionersEditorial}
+                  alt="Two adults talking warmly over tea in a sunlit room"
+                  className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                />
               </div>
-              <h3 className="font-serif text-2xl font-medium text-ink">Human Practitioners</h3>
-              <p className="text-sm leading-relaxed text-stone-600">
-                Join live breathwork, meditation, sound healing, and journaling sessions hosted by
-                real guides with transparent capacity and booking holds.
-              </p>
+              <div className="space-y-3 p-6 pb-0">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-ivory px-3 py-1 text-xs font-semibold text-forest">
+                    <Users className="h-3.5 w-3.5" aria-hidden="true" />
+                    Human-led
+                  </span>
+                  <span className="text-xs font-medium text-olive">Available now</span>
+                </div>
+                <h3 className="font-serif text-2xl font-semibold text-ink">Human Practitioners</h3>
+                <p className="text-sm leading-relaxed text-stone-600">
+                  Join live breathwork, meditation, sound healing, and journaling sessions hosted by
+                  real guides with transparent capacity and booking holds.
+                </p>
+              </div>
             </div>
-            <Link to="/practitioners" className="mt-6 inline-block">
-              <Button variant="primary" size="md" rightIcon={<ArrowRight className="h-4 w-4" />}>
-                Meet practitioners
-              </Button>
-            </Link>
+            <div className="p-6 pt-5">
+              <Link to="/practitioners" className="inline-block w-full sm:w-auto">
+                <Button
+                  variant="primary"
+                  size="md"
+                  className="w-full sm:w-auto"
+                  rightIcon={<ArrowRight className="h-4 w-4" />}
+                >
+                  Meet practitioners
+                </Button>
+              </Link>
+            </div>
           </article>
 
           {/* Guided Practices — botanical sage-tinted surface */}
-          <article className="flex flex-col justify-between border-t-2 border-t-olive bg-sage-50 p-6">
-            <div className="space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-ivory px-3 py-1 text-xs font-semibold text-olive">
-                  <Compass className="h-3.5 w-3.5" aria-hidden="true" />
-                  Self-guided
-                </span>
-                <span className="text-xs font-medium text-olive">Available now</span>
+          <article className="group flex flex-col justify-between overflow-hidden border-t-2 border-t-olive bg-sage-50 transition-smooth hover:-translate-y-0.5 hover:shadow-soft">
+            <div>
+              <div className="aspect-[16/9] w-full overflow-hidden bg-sage-100">
+                <img
+                  src={BRAND_IMAGES.practicesStudio}
+                  alt="Sunlit wellness room with linen cushions, tea, and eucalyptus"
+                  className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                />
               </div>
-              <h3 className="font-serif text-2xl font-medium text-ink">Guided Practices</h3>
-              <p className="text-sm leading-relaxed text-stone-600">
-                Short breathing timers and quiet journaling prompts you can save and revisit between
-                live gatherings.
-              </p>
+              <div className="space-y-3 p-6 pb-0">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-semibold text-olive">
+                    <Compass className="h-3.5 w-3.5" aria-hidden="true" />
+                    Self-guided
+                  </span>
+                  <span className="text-xs font-medium text-olive">Available now</span>
+                </div>
+                <h3 className="font-serif text-2xl font-semibold text-ink">Guided Practices</h3>
+                <p className="text-sm leading-relaxed text-stone-600">
+                  Short breathing timers and quiet journaling prompts you can save and revisit between
+                  live gatherings.
+                </p>
+              </div>
             </div>
-            <Link to="/practices" className="mt-6 inline-block">
-              <Button variant="outline" size="md" rightIcon={<ArrowRight className="h-4 w-4" />}>
-                Begin a practice
-              </Button>
-            </Link>
+            <div className="p-6 pt-5">
+              <Link to="/practices" className="inline-block w-full sm:w-auto">
+                <Button
+                  variant="outline"
+                  size="md"
+                  className="w-full bg-white sm:w-auto"
+                  rightIcon={<ArrowRight className="h-4 w-4" />}
+                >
+                  Begin a practice
+                </Button>
+              </Link>
+            </div>
           </article>
 
-          {/* AI Companion — warm ivory editorial surface with deep clay accent */}
-          <article className="flex flex-col justify-between border-t-2 border-t-brand-clay-text bg-ivory p-6">
-            <div className="space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-semibold text-forest">
-                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                  AI-powered
-                </span>
-                <span className="text-xs font-medium text-olive">Preview</span>
+          {/* AI Companion — warm ivory editorial surface with living orb */}
+          <article className="group flex flex-col justify-between overflow-hidden border-t-2 border-t-brand-clay-text bg-ivory transition-smooth hover:-translate-y-0.5 hover:shadow-soft">
+            <div>
+              <div className="relative flex aspect-[16/9] w-full items-center justify-center overflow-hidden bg-gradient-to-br from-cream via-linen/60 to-mist/30">
+                <div
+                  aria-hidden="true"
+                  className="animate-drift-slow absolute h-40 w-40 rounded-full bg-mist/45 blur-2xl"
+                />
+                <div
+                  aria-hidden="true"
+                  className="animate-breath-ring absolute left-1/2 top-1/2 h-28 w-28 rounded-full border border-brand-clay-text/25"
+                />
+                <div
+                  aria-hidden="true"
+                  className="animate-breath-ring-delayed absolute left-1/2 top-1/2 h-16 w-16 rounded-full border border-olive/30"
+                />
+                <Sparkles className="relative h-8 w-8 text-forest" aria-hidden="true" />
               </div>
-              <h3 className="font-serif text-2xl font-medium text-ink">AI Companion</h3>
-              <p className="text-sm leading-relaxed text-stone-600">
-                A private, clearly labeled conversational space for organizing thoughts—never
-                pretending to be a human guide or therapist.
-              </p>
+              <div className="space-y-3 p-6 pb-0">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-semibold text-forest">
+                    <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                    AI-powered
+                  </span>
+                  <span className="text-xs font-medium text-olive">Preview</span>
+                </div>
+                <h3 className="font-serif text-2xl font-semibold text-ink">AI Companion</h3>
+                <p className="text-sm leading-relaxed text-stone-600">
+                  A private, clearly labeled conversational space for organizing thoughts—never
+                  pretending to be a human guide or therapist.
+                </p>
+              </div>
             </div>
-            <Link to="/companion" className="mt-6 inline-block">
-              <Button variant="outline" size="md" rightIcon={<ArrowRight className="h-4 w-4" />}>
-                Start conversation
-              </Button>
-            </Link>
+            <div className="p-6 pt-5">
+              <Link to="/companion" className="inline-block w-full sm:w-auto">
+                <Button
+                  variant="outline"
+                  size="md"
+                  className="w-full bg-white sm:w-auto"
+                  rightIcon={<ArrowRight className="h-4 w-4" />}
+                >
+                  Start conversation
+                </Button>
+              </Link>
+            </div>
           </article>
         </div>
       </section>
