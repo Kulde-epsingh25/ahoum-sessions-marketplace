@@ -86,6 +86,30 @@ export interface PractitionerDetail extends PractitionerItem {
   upcoming_sessions: SessionItem[];
 }
 
+export interface PracticeItem {
+  id: string;
+  slug: string;
+  title: string;
+  description: string;
+  modality: "breathwork" | "meditation" | "journaling" | "reflection";
+  intention: "calm" | "focus" | "reflect" | "rest";
+  format: "interactive" | "text";
+  duration_minutes: number;
+  level: string;
+  instructions: string[];
+  config: {
+    inhale?: number;
+    hold?: number;
+    exhale?: number;
+    hold_out?: number;
+    cycles?: number;
+    prompts?: string[];
+  };
+  user_saved: boolean;
+  user_completed_count: number;
+  user_last_completed_at: string | null;
+}
+
 export function formatPrice(paise: number): string {
   if (paise <= 0) return "Free";
   return `₹${(paise / 100).toFixed(0)}`;

@@ -133,25 +133,25 @@ export function CatalogPage() {
             </Link>
           </article>
 
-          {/* Guided Practices — Roadmap Phase 3 */}
-          <article className="flex flex-col justify-between rounded-[20px] border border-linen bg-ivory p-6">
+          {/* Guided Practices — Available now */}
+          <article className="flex flex-col justify-between rounded-[20px] border border-linen bg-white p-6 shadow-soft">
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-semibold text-olive">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-ivory px-3 py-1 text-xs font-semibold text-olive">
                   <Compass className="h-3.5 w-3.5" aria-hidden="true" />
                   Self-guided
                 </span>
-                <span className="text-xs font-medium text-stone-500">Coming soon</span>
+                <span className="text-xs font-medium text-olive">Available now</span>
               </div>
               <h3 className="font-serif text-2xl font-medium text-ink">Guided Practices</h3>
               <p className="text-sm leading-relaxed text-stone-600">
-                Short breathing timers, mindful audio guides, and private reflection prompts you can
-                save and revisit between live gatherings.
+                Short breathing timers and quiet journaling prompts you can save and revisit between
+                live gatherings.
               </p>
             </div>
-            <Link to="/explore?free=1" className="mt-6 inline-block">
-              <Button variant="outline" size="md">
-                Explore free sessions
+            <Link to="/practices" className="mt-6 inline-block">
+              <Button variant="outline" size="md" rightIcon={<ArrowRight className="h-4 w-4" />}>
+                Begin a practice
               </Button>
             </Link>
           </article>

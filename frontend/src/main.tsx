@@ -11,6 +11,8 @@ import { CatalogPage } from "./pages/CatalogPage";
 import { ExplorePage } from "./pages/ExplorePage";
 import { PractitionersPage } from "./pages/PractitionersPage";
 import { PractitionerDetailPage } from "./pages/PractitionerDetailPage";
+import { PracticesPage } from "./pages/PracticesPage";
+import { PracticeDetailPage } from "./pages/PracticeDetailPage";
 import { SessionDetailPage } from "./pages/SessionDetailPage";
 import { AuthDonePage } from "./pages/AuthDonePage";
 import { JourneyPage } from "./pages/JourneyPage";
@@ -69,6 +71,8 @@ createRoot(document.getElementById("root")!).render(
                       <Route path="/explore" element={<ExplorePage />} />
                       <Route path="/practitioners" element={<PractitionersPage />} />
                       <Route path="/practitioners/:id" element={<PractitionerDetailPage />} />
+                      <Route path="/practices" element={<PracticesPage />} />
+                      <Route path="/practices/:slug" element={<PracticeDetailPage />} />
                       <Route path="/sessions/:id" element={<SessionDetailPage />} />
                       <Route path="/dashboard" element={<UserDashboardPage />} />
                       <Route path="/creator" element={<CreatorDashboardPage />} />

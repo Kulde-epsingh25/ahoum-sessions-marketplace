@@ -103,25 +103,25 @@ export function JourneyPage() {
             </Link>
           </div>
 
-          {/* Guided Practices — Roadmap */}
-          <div className="flex flex-col justify-between rounded-[20px] border border-linen bg-ivory p-6">
+          {/* Guided Practices — LIVE */}
+          <div className="flex flex-col justify-between rounded-[20px] border border-linen bg-white p-6 shadow-soft">
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-semibold text-olive">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-ivory px-3 py-1 text-xs font-semibold text-olive">
                   <Compass className="h-3.5 w-3.5" aria-hidden="true" />
                   Self-guided
                 </span>
-                <span className="text-xs font-medium text-stone-500">Phase 3</span>
+                <span className="text-xs font-medium text-olive">Available now</span>
               </div>
               <h3 className="font-serif text-2xl font-medium text-ink">Guided practices</h3>
               <p className="text-sm leading-relaxed text-stone-600">
-                A quiet library of audio practices, breathing timers, and journaling prompts you can
-                return to at your own pace.
+                Interactive breathing timers and journaling prompts you can return to at your own
+                pace.
               </p>
             </div>
-            <Link to="/explore?free=1" className="mt-5 inline-block">
-              <Button variant="outline" size="md">
-                Browse free sessions
+            <Link to="/practices" className="mt-5 inline-block">
+              <Button variant="outline" size="md" rightIcon={<ArrowRight className="h-4 w-4" />}>
+                Open library
               </Button>
             </Link>
           </div>

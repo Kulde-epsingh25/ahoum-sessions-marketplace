@@ -55,6 +55,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
             >
               Practitioners
             </Link>
+            <Link
+              to="/practices"
+              className={navLinkCls(location.pathname.startsWith("/practices"))}
+            >
+              Practices
+            </Link>
             <a href="/#how-it-works" className={navLinkCls(false)}>
               How It Works
             </a>
@@ -186,6 +192,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
               </Link>
               <Link to="/practitioners" onClick={() => setMobileOpen(false)} className="rounded-xl px-3 py-2 text-sm font-medium hover:bg-ivory">
                 Practitioners
+              </Link>
+              <Link to="/practices" onClick={() => setMobileOpen(false)} className="rounded-xl px-3 py-2 text-sm font-medium hover:bg-ivory">
+                Practices
               </Link>
               <a href="/#how-it-works" onClick={() => setMobileOpen(false)} className="rounded-xl px-3 py-2 text-sm font-medium hover:bg-ivory">
                 How It Works
