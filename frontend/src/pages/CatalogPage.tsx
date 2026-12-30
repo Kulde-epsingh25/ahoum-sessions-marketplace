@@ -44,8 +44,8 @@ export function CatalogPage() {
 
   return (
     <div className="space-y-14 sm:space-y-16">
-      {/* 1. Editorial Brand Hero — full-scale living animated backdrop */}
-      <section className="relative overflow-hidden border-b border-linen bg-ivory">
+      {/* 1. Editorial Brand Hero — soft rounded canvas with living animated backdrop */}
+      <section className="relative overflow-hidden rounded-[24px] border border-linen/80 bg-ivory shadow-soft">
         {!heroImgFailed && (
           <img
             src={BRAND_IMAGES.heroDesktop}
@@ -119,13 +119,16 @@ export function CatalogPage() {
         </div>
       </section>
 
-      {/* 2. Three Ways to Grow — Explicit AI vs Human vs Practice Distinction */}
-      <section id="pillars" className="scroll-mt-20 space-y-6">
+      {/* 2. Three Ways to Grow — warm highlighted band with soft rounded pillar cards */}
+      <section
+        id="pillars"
+        className="scroll-mt-20 space-y-7 rounded-[28px] border border-linen/80 bg-ivory/80 p-5 sm:p-8 lg:p-10"
+      >
         <div className="max-w-2xl space-y-2">
-          <span className="text-xs font-semibold uppercase tracking-[0.18em] text-olive">
+          <span className="inline-flex rounded-full bg-terracotta-50 px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-brand-clay-text">
             One connected ecosystem
           </span>
-          <h2 className="font-serif text-3xl font-medium text-ink sm:text-4xl">
+          <h2 className="font-serif text-3xl font-semibold text-ink sm:text-4xl">
             Three ways to grow
           </h2>
           <p className="text-sm leading-relaxed text-stone-600 sm:text-base">
@@ -135,8 +138,8 @@ export function CatalogPage() {
         </div>
 
         <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-          {/* Human Practitioners — crisp photography-friendly surface */}
-          <article className="group flex flex-col justify-between overflow-hidden border-t-2 border-t-forest bg-white shadow-soft transition-smooth hover:-translate-y-0.5 hover:shadow-lift">
+          {/* Human Practitioners — crisp photography-friendly rounded card */}
+          <article className="group flex flex-col justify-between overflow-hidden rounded-[20px] border border-linen border-t-4 border-t-forest bg-white shadow-soft transition-smooth hover:-translate-y-0.5 hover:shadow-lift">
             <div>
               <div className="aspect-[16/9] w-full overflow-hidden bg-ivory">
                 <img
@@ -174,8 +177,8 @@ export function CatalogPage() {
             </div>
           </article>
 
-          {/* Guided Practices — botanical sage-tinted surface */}
-          <article className="group flex flex-col justify-between overflow-hidden border-t-2 border-t-olive bg-sage-50 transition-smooth hover:-translate-y-0.5 hover:shadow-soft">
+          {/* Guided Practices — botanical sage-tinted rounded card */}
+          <article className="group flex flex-col justify-between overflow-hidden rounded-[20px] border border-sage-200/70 border-t-4 border-t-olive bg-sage-50 shadow-soft transition-smooth hover:-translate-y-0.5 hover:shadow-lift">
             <div>
               <div className="aspect-[16/9] w-full overflow-hidden bg-sage-100">
                 <img
@@ -213,8 +216,8 @@ export function CatalogPage() {
             </div>
           </article>
 
-          {/* AI Companion — warm ivory editorial surface with living orb */}
-          <article className="group flex flex-col justify-between overflow-hidden border-t-2 border-t-brand-clay-text bg-ivory transition-smooth hover:-translate-y-0.5 hover:shadow-soft">
+          {/* AI Companion — warm cream editorial rounded card with living orb */}
+          <article className="group flex flex-col justify-between overflow-hidden rounded-[20px] border border-linen border-t-4 border-t-brand-clay-text bg-white shadow-soft transition-smooth hover:-translate-y-0.5 hover:shadow-lift">
             <div>
               <div className="relative flex aspect-[16/9] w-full items-center justify-center overflow-hidden bg-gradient-to-br from-cream via-linen/60 to-mist/30">
                 <div

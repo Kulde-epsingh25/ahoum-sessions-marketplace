@@ -106,12 +106,12 @@ export function InteractiveDomainsSection({
   const active = DOMAINS.find((d) => d.id === activeId) || DOMAINS[0];
 
   return (
-    <section className="space-y-6 py-10 md:py-16">
+    <section className="space-y-6 rounded-[28px] border border-sage-200/70 bg-sage-50/75 p-6 sm:p-8 lg:p-10">
       <div className="max-w-xl">
-        <span className="text-xs font-semibold uppercase tracking-[0.14em] text-olive">
+        <span className="inline-flex rounded-full bg-white px-3 py-1 text-xs font-semibold uppercase tracking-[0.14em] text-olive">
           One system, many ways in
         </span>
-        <h2 className="mt-1 font-serif text-3xl text-ink sm:text-[32px]">
+        <h2 className="mt-2 font-serif text-3xl font-semibold text-ink sm:text-4xl">
           Start with what matters most right now
         </h2>
         <p className="mt-2 text-sm text-stone-600">
@@ -188,16 +188,19 @@ export function JourneyTimelineSection() {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 border-t border-linen pt-8 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {JOURNEY_STEPS.map((s, idx) => (
-          <div key={s.title} className="space-y-2">
-            <div className="flex items-center justify-between border-b border-linen pb-2">
-              <span className="text-xs font-semibold uppercase tracking-[0.12em] text-brand-clay-text">
+          <div
+            key={s.title}
+            className="space-y-2.5 rounded-[20px] border border-linen bg-white p-5 shadow-soft transition-smooth hover:-translate-y-0.5 hover:border-olive"
+          >
+            <div className="flex items-center justify-between">
+              <span className="rounded-full bg-terracotta-50 px-2.5 py-0.5 text-xs font-semibold uppercase tracking-[0.1em] text-brand-clay-text">
                 {s.step}
               </span>
-              <span className="font-serif text-sm text-stone-500">0{idx + 1}</span>
+              <span className="font-serif text-sm font-medium text-stone-500">0{idx + 1}</span>
             </div>
-            <h3 className="font-serif text-2xl text-ink">{s.title}</h3>
+            <h3 className="font-serif text-2xl font-medium text-ink">{s.title}</h3>
             <p className="text-sm leading-relaxed text-stone-600">{s.text}</p>
           </div>
         ))}
